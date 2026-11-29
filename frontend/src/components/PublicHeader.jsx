@@ -8,7 +8,7 @@
 // Home had neither. One copy, one height, one set of links.
 // ============================================
 
-import React from 'react';
+import React, { Fragment } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import '../styles/phone-tap.css';
 
@@ -93,12 +93,17 @@ const PublicHeader = ({ isMobile, active }) => {
           </div>
         </div>
       ) : (
-        <div className="flex h-full items-center justify-between px-8">
+        <div className="flex min-h-[inherit] items-center justify-between px-8">
           <Brand logo="60px" title="text-2xl" subtitle="text-xs" />
           <div className="flex items-center gap-8">
-            {links.map(([title, route]) => (
-              <NavLink key={route} title={title} route={route} active={active === title} />
-            ))}
+            <div className="flex items-center gap-4">
+              {links.map(([title, route], i) => (
+                <Fragment key={route}>
+                  {i > 0 && <span aria-hidden="true" className="h-5 w-px" style={{ backgroundColor: 'rgba(255,255,255,0.25)' }} />}
+                  <NavLink title={title} route={route} active={active === title} />
+                </Fragment>
+              ))}
+            </div>
             {!onLoginPage && <LoginButton className="px-8 py-2.5" />}
           </div>
         </div>

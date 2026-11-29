@@ -81,9 +81,9 @@ const Roster = ({ students, emptyMessage, label }) => students.length === 0 ? (
         {students.map(student => (
           <tr key={`${student.sectionId}-${student.id}`}>
             <td><span className="nm"><span className="x-avatar sm tint" aria-hidden="true">{initials(student.name === '—' ? '' : student.name)}</span>{student.name}</span></td>
-            <td>{student.lrn}</td>
-            <td>{student.email}</td>
-            <td><span className={`x-badge ${STATUS_TONE[student.status] || ''}`}><i aria-hidden="true" />{statusLabel(student.status)}</span></td>
+            <td data-label="LRN">{student.lrn}</td>
+            <td data-label="Email">{student.email}</td>
+            <td data-label="Account"><span className={`x-badge ${STATUS_TONE[student.status] || ''}`}><i aria-hidden="true" />{statusLabel(student.status)}</span></td>
           </tr>
         ))}
       </tbody>

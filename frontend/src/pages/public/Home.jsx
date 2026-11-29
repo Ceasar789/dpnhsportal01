@@ -69,6 +69,7 @@ const Home = () => {
         className="absolute inset-0 flex transition-transform duration-700 ease-in-out"
         style={{ 
           transform: `translateX(-${currentPage * 100}%)`,
+          transition: reduceMotion ? 'none' : undefined,
           willChange: 'transform'
         }}
       >

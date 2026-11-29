@@ -8,6 +8,7 @@ import ConsentCheckbox from '../../components/auth/ConsentCheckbox';
 import { loginErrorMessage } from '../../lib/loginAttemptLimit';
 import TurnstileWidget from '../../components/ui/form/TurnstileWidget';
 import { CAPTCHA_MESSAGES, turnstileSiteKey } from '../../lib/turnstile';
+import { roleLabel } from '../dashboards/admin/shared/helpers';
 
 const normalizeRole = (role) => {
   if (!role) return 'student';
@@ -54,7 +55,7 @@ const StudentLogin = () => {
       if (normalizedUserRole !== 'student') {
         console.warn(`🚫 Security: Blocked non-student (${userData.role}) from accessing student portal`);
         await logout();
-        setErrorMessage(`Access denied. This portal is for students only.\n\nYour account role is: "${userData.role}"\n\nPlease use the Faculty/Admin portal to log in.`);
+        setErrorMessage(`This portal is for students only.\n\nYour account is registered as: ${roleLabel(userData.role)}.\n\nPlease use the Faculty/Admin login instead.`);
         setLoginAttempted(false);
         setIsLoading(false);
         return;

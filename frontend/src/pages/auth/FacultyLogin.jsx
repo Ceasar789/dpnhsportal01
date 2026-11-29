@@ -8,6 +8,7 @@ import ConsentCheckbox from '../../components/auth/ConsentCheckbox';
 import { loginErrorMessage } from '../../lib/loginAttemptLimit';
 import TurnstileWidget from '../../components/ui/form/TurnstileWidget';
 import { CAPTCHA_MESSAGES, turnstileSiteKey } from '../../lib/turnstile';
+import { roleLabel } from '../dashboards/admin/shared/helpers';
 
 const ROLE_OPTIONS = [
   { value: 'main_admin', label: 'Admin',      color: '#b91c1c', route: '/admin-dashboard' },
@@ -73,7 +74,7 @@ const FacultyLogin = () => {
       if (normalizedUserRole === 'student') {
         console.warn('🚫 Security: Blocked STUDENT from Faculty/Admin portal');
         await supabase.auth.signOut();
-        setErrorMessage(`Access denied.\n\nStudents cannot access this portal.\n\nPlease use the STUDENT LOGIN to access your portal.`);
+        setErrorMessage(`Students cannot use this portal.\n\nPlease use the Student login instead.`);
         setIsLoading(false);
         setLoginAttempted(false);
         return;
@@ -82,7 +83,7 @@ const FacultyLogin = () => {
       if (normalizedUserRole !== normalizedSelectedRole) {
         console.warn(`🚫 Security: Role mismatch - User is ${normalizedUserRole}, selected ${normalizedSelectedRole}`);
         await supabase.auth.signOut();
-        setErrorMessage(`Role mismatch.\n\nYour account is registered as: "${userData.role}"\n\nPlease select the CORRECT role above.`);
+        setErrorMessage(`The role you selected does not match your account.\n\nYour account is registered as: ${roleLabel(userData.role)}.\n\nPlease select that role above and try again.`);
         setIsLoading(false);
         setLoginAttempted(false);
         return;
@@ -152,7 +153,7 @@ const FacultyLogin = () => {
       console.error('Login error:', error);
       if (error.message?.startsWith('ROLE_MISMATCH:')) {
         const actualRole = error.actualRole || error.message.split(':')[1];
-        setErrorMessage(`Role mismatch.\n\nYour account is registered as: "${actualRole}"\n\nPlease select the CORRECT role above.`);
+        setErrorMessage(`The role you selected does not match your account.\n\nYour account is registered as: ${roleLabel(actualRole)}.\n\nPlease select that role above and try again.`);
       } else {
         setErrorMessage(loginErrorMessage(error));
       }

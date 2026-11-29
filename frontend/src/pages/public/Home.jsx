@@ -14,6 +14,8 @@ import { viewportHeight } from '../../lib/viewportHeight';
 
 const Home = () => {
   const [currentPage, setCurrentPage] = useState(0);
+  const [trackPos, setTrackPos] = useState(0);
+  const [snap, setSnap] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   // Two rows on a phone (brand over links), one row on a desktop.
   const navHeight = isMobile ? PUBLIC_HEADER_HEIGHT.mobile : PUBLIC_HEADER_HEIGHT.desktop;
@@ -34,6 +36,7 @@ const Home = () => {
     '/about/turnover-05-gazebo.jpg',
     '/capstoneimage3.jpg',
   ];
+  const slides = [...carouselImages, carouselImages[0]];
 
   // Check mobile on mount and resize
   useEffect(() => {
@@ -47,9 +50,16 @@ const Home = () => {
   const startAutoSlide = useCallback(() => {
     if (reduceMotion || paused) return;
     autoSlideRef.current = setTimeout(() => {
-      setCurrentPage((prev) => (prev + 1) % carouselImages.length);
+      if (currentPage === carouselImages.length - 1) {
+        setCurrentPage(0);
+        setTrackPos(carouselImages.length);
+      } else {
+        const nextPage = currentPage + 1;
+        setCurrentPage(nextPage);
+        setTrackPos(nextPage);
+      }
     }, 4000);
-  }, [carouselImages.length, reduceMotion, paused]);
+  }, [carouselImages.length, currentPage, reduceMotion, paused]);
 
   useEffect(() => {
     startAutoSlide();
@@ -67,15 +77,24 @@ const Home = () => {
       {/* Carousel Images - FIXED: minWidth instead of w-full, removed overflow-hidden from track */}
       <div 
         className="absolute inset-0 flex transition-transform duration-700 ease-in-out"
+        onTransitionEnd={(e) => {
+          if (e.target !== e.currentTarget || e.propertyName !== 'transform' || trackPos !== carouselImages.length) return;
+          setSnap(true);
+          setTrackPos(0);
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => setSnap(false));
+          });
+        }}
         style={{ 
-          transform: `translateX(-${currentPage * 100}%)`,
-          transition: reduceMotion ? 'none' : undefined,
+          transform: `translateX(-${trackPos * 100}%)`,
+          transition: snap || reduceMotion ? 'none' : undefined,
           willChange: 'transform'
         }}
       >
-        {carouselImages.map((img, index) => (
+        {slides.map((img, index) => (
           <div 
             key={index}
+            aria-hidden={index === carouselImages.length ? 'true' : undefined}
             className="h-full flex-shrink-0"
             style={{ 
               minWidth: '100%',        // FIXED: ensures each slide is exactly 100% width
@@ -146,6 +165,7 @@ const Home = () => {
             onClick={() => {
               clearTimeout(autoSlideRef.current);
               setCurrentPage(index);
+              setTrackPos(index);
             }}
             aria-label={`Show slide ${index + 1} of ${carouselImages.length}`}
             aria-current={currentPage === index ? 'true' : undefined}

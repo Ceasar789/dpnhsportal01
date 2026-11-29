@@ -31,7 +31,7 @@ const Home = () => {
   const carouselImages = [
     '/capstonebackground.jpg',
     '/capstoneimage1.jpg',
-    '/capstoneimage2.jpg',
+    '/about/turnover-05-gazebo.jpg',
     '/capstoneimage3.jpg',
   ];
 

@@ -55,7 +55,11 @@ const StudentLogin = () => {
       if (normalizedUserRole !== 'student') {
         console.warn(`🚫 Security: Blocked non-student (${userData.role}) from accessing student portal`);
         await logout();
-        setErrorMessage(`This portal is for students only.\n\nYour account is registered as: ${roleLabel(userData.role)}.\n\nPlease use the Faculty/Admin login instead.`);
+        setErrorMessage({
+          title: "Can't sign in here",
+          body: `This portal is for students only. Your account is registered as ${roleLabel(userData.role)}.`,
+          hint: 'Use the Faculty/Admin login instead.',
+        });
         setLoginAttempted(false);
         setIsLoading(false);
         return;
@@ -118,12 +122,21 @@ const StudentLogin = () => {
             <p className="text-sm mt-2" style={{ color: '#6B7280' }}>Access your student portal</p>
           </div>
 
-          {errorMessage && (
+          {errorMessage && (typeof errorMessage === 'string' ? (
             <div role="alert" className="flex items-start gap-2 p-3 rounded-md mb-4" style={{ backgroundColor: '#fee2e2' }}>
               <AlertTriangle size={18} className="shrink-0 mt-0.5" style={{ color: '#b91c1c' }} aria-hidden="true" />
               <p className="text-sm flex-1 whitespace-pre-line" style={{ color: '#b91c1c' }}>{errorMessage}</p>
             </div>
-          )}
+          ) : (
+            <div role="alert" className="flex items-start gap-2 p-3 rounded-md mb-4" style={{ backgroundColor: '#fee2e2', border: '1px solid var(--badge-red-border, #fecaca)' }}>
+              <AlertTriangle size={18} className="shrink-0 mt-0.5" style={{ color: '#b91c1c' }} aria-hidden="true" />
+              <div className="min-w-0 flex-1 break-words">
+                <p className="text-sm font-bold break-words" style={{ color: '#b91c1c' }}>{errorMessage.title}</p>
+                {errorMessage.body && <p className="text-sm break-words" style={{ color: '#1a2b4a' }}>{errorMessage.body}</p>}
+                {errorMessage.hint && <p className="text-xs break-words" style={{ color: '#6B7280' }}>{errorMessage.hint}</p>}
+              </div>
+            </div>
+          ))}
 
           <form onSubmit={handleLogin} className="flex flex-col gap-5">
             <div>

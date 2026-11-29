@@ -87,7 +87,7 @@ const Home = () => {
         }}
         style={{ 
           transform: `translateX(-${trackPos * 100}%)`,
-          transition: snap || reduceMotion ? 'none' : undefined,
+          transition: snap || reduceMotion ? 'none' : 'transform 700ms ease-in-out',
           willChange: 'transform'
         }}
       >

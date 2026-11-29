@@ -39,7 +39,7 @@ describe('About page content', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Dela Paz National High School');
     expect(document.querySelector('main').textContent).not.toContain('Inspiring excellence'); // P3a: no tagline
     expect(h2s()).toEqual(['About EduScribe', 'What EduScribe does',
-      'From the campus: turnover of the new perimeter fence and landscaping', 'Who can use it', 'Contact', 'Sign in to EduScribe']);
+      'From the campus: turnover of the new perimeter fence and landscaping', 'Who can use it', 'Contact']);
     expect(screen.getByText(aboutContent.portalSummary)).toBeTruthy();
     expect(screen.queryByText(/OUR VISION/)).toBeNull();
     expect(screen.queryByText(/OUR MISSION/)).toBeNull();
@@ -54,16 +54,16 @@ describe('About page content', () => {
     expect(contact.queryByText('OFFICE HOURS')).toBeNull();
   });
 
-  it('has a way back and a Sign In chooser', () => {
+  it('has a way back and no Sign In chooser', () => {
     show(EMPTY);
     expect(screen.getByRole('link', { name: 'Back to home' }).getAttribute('href')).toBe('/');
-    expect(screen.getByRole('button', { name: 'Sign In' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign In' })).toBeNull();
   });
 
   it('with every field filled, every section renders', () => {
     show(FILLED);
     expect(h2s()).toEqual(['About EduScribe', 'Our Mission', 'What EduScribe does', 'Our Story', 'Core Values', 'Key Numbers',
-      'From the campus: turnover of the new perimeter fence and landscaping', 'Who can use it', 'Contact', 'Sign in to EduScribe']);
+      'From the campus: turnover of the new perimeter fence and landscaping', 'Who can use it', 'Contact']);
     for (const text of ['Test mission sentence.', 'Test story paragraph two.', 'Test milestone', '2001', 'Test value B', 'Test learners', 'Test address line', 'Test hours']) {
       expect(screen.getByText(text)).toBeTruthy();
     }
@@ -73,7 +73,7 @@ describe('About page content', () => {
   it('"More information coming soon." shows only when there is nothing but the hero and contact', () => {
     show({ ...EMPTY, portalSummary: '', features: [], whoCanUse: '', campus: null });
     expect(screen.getByText('More information coming soon.')).toBeTruthy();
-    expect(h2s()).toEqual(['Contact', 'Sign in to EduScribe']);
+    expect(h2s()).toEqual(['Contact']);
   });
 
   it('the numbers carry their final value in the markup; the animated copy is aria-hidden', () => {

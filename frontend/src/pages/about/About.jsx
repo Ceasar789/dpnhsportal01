@@ -15,7 +15,6 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, Clock, Facebook, Mail, MapPin, Phone } from 'lucide-react';
 import PublicHeader, { PUBLIC_HEADER_HEIGHT } from '../../components/PublicHeader';
 import PublicFooter from '../../components/PublicFooter';
-import SignInChooser from '../../components/SignInChooser';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { Rich } from '../public/Privacy';
 import aboutContent from './aboutContent';
@@ -371,13 +370,6 @@ const About = ({ content = aboutContent }) => {
           </div>
         )}
 
-        {/* Sign in */}
-        <section aria-labelledby="about-signin" style={{ backgroundColor: NAVY }}>
-          <div data-reveal className="mx-auto flex max-w-[1180px] flex-col gap-6 px-4 py-14 sm:px-6 min-[1100px]:flex-row min-[1100px]:items-center min-[1100px]:justify-between">
-            <h2 id="about-signin" className="font-work text-2xl font-bold text-white sm:text-3xl">Sign in to EduScribe</h2>
-            <SignInChooser width={isMobile ? '100%' : '250px'} />
-          </div>
-        </section>
       </main>
 
       <PublicFooter />

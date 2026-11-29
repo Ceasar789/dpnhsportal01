@@ -111,7 +111,7 @@ test('full and over-capacity sections block enrollment before student writes', a
     await page.getByRole('button', { name: 'Class list for 7-Synthetic' }).click();
     const dialog = page.getByRole('dialog', { name: /7-Synthetic.*Class List/ });
     await expect(dialog.getByRole('status')).toContainText(label);
-    await dialog.getByLabel('Add a student').selectOption({ index: 1 });
+    await dialog.getByRole('list', { name: 'Students to add' }).getByRole('checkbox').first().check();
     await dialog.getByRole('button', { name: 'Add' }).click();
     await expect(page.locator('.toast.error')).toContainText(`section is ${label}`);
     expect(harness.state.studentUpserts).toHaveLength(0);
@@ -126,7 +126,7 @@ test('one remaining slot permits exactly one synthetic enrollment and refreshes 
   await openSections(page);
   await page.getByRole('button', { name: 'Class list for 7-Synthetic' }).click();
   const dialog = page.getByRole('dialog', { name: /7-Synthetic.*Class List/ });
-  await dialog.getByLabel('Add a student').selectOption({ index: 1 });
+  await dialog.getByRole('list', { name: 'Students to add' }).getByRole('checkbox').first().check();
   await dialog.getByRole('button', { name: 'Add' }).click();
   await expect.poll(() => harness.state.studentUpserts.length).toBe(1);
   await expect.poll(() => harness.state.membershipWrites.length).toBe(1);
@@ -139,7 +139,7 @@ test('count failure blocks enrollment and removal remains available for a full s
   await openSections(page);
   await page.getByRole('button', { name: 'Class list for 7-Synthetic' }).click();
   const dialog = page.getByRole('dialog', { name: /7-Synthetic.*Class List/ });
-  await dialog.getByLabel('Add a student').selectOption({ index: 1 });
+  await dialog.getByRole('list', { name: 'Students to add' }).getByRole('checkbox').first().check();
   await dialog.getByRole('button', { name: 'Add' }).click();
   await expect(page.getByText(/Could not verify current enrollment/)).toBeVisible();
   expect(harness.state.studentUpserts).toHaveLength(0);

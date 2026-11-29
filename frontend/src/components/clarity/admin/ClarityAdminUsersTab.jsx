@@ -24,7 +24,7 @@
 //   - the resend-invitation click body (no row click to stop here)
 // ============================================
 
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Plus, Search } from 'lucide-react';
 import { useAdminContext } from '../../../pages/dashboards/admin/AdminContext';
 import { roleLabel } from '../../../pages/dashboards/admin/shared/helpers';
@@ -35,6 +35,7 @@ import { useSignedPhotoUrl } from '../../../hooks/useSignedPhotoUrl';
 import { focusAfterRemoval } from '../../../lib/focusAfterRemoval';
 import { formatDate } from '../../../lib/formatDate';
 import { centerSelectedInRow } from '../../../lib/scrollRow';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { Skeleton, SkeletonCircle, SkeletonGroup, SkeletonTable } from '../../ui/Skeleton';
 
 
@@ -82,20 +83,28 @@ const ClarityAdminUsersTab = () => {
   useEffect(() => { centerSelectedInRow(roleTabsRef.current); }, [roleFilter]);
 
   const [selId, setSelId] = useState(null);
-  // V2b: on one-column layouts the profile is below the list; bring it into
-  // view and put focus on its name, so a tap visibly opens it.
+  // U-A-2 (A3): on one-column layouts (< 1100px) the profile opens in a row
+  // right under the tapped row (not at the bottom of the list), with Close.
+  // It scrolls only as far as needed and focus goes to the name. From 1100px
+  // the profile card stays beside the list, as before.
+  const narrow = useMediaQuery('(max-width: 1099.98px)');
   const detailRef = useRef(null);
   const [reveal, setReveal] = useState(0);
   const pick = (id) => {
     setSelId(id);
-    if (window.matchMedia?.('(max-width: 1099.98px)')?.matches) setReveal(n => n + 1);
+    if (narrow) setReveal(n => n + 1);
   };
   // After the chosen user is on screen (also when the same name is tapped again).
   useEffect(() => {
     if (!reveal) return;
-    detailRef.current?.scrollIntoView?.({ block: 'start' });
+    detailRef.current?.scrollIntoView?.({ block: 'nearest' });
     detailRef.current?.querySelector('h2')?.focus({ preventScroll: true });
   }, [reveal]);
+  // Close hands focus back to the row's name button.
+  const closeInline = (id) => {
+    setSelId(null);
+    [...document.querySelectorAll('.x-usr-table .x-usr-pick')].find(b => b.dataset.userId === String(id))?.focus();
+  };
   // Selection only: nothing shows until a row is picked. Nothing is called.
   const sel = filteredUsers.find(u => u.id === selId) || null;
 
@@ -108,6 +117,50 @@ const ClarityAdminUsersTab = () => {
     const settle = focusAfterRemoval(rowButton, 'table', '.x-usr-pick', '.x-h1');
     (showArchived ? restoreUser : deleteUser)(u.id, settle);
   };
+
+  // The profile content: the same in the side card (from 1100px) and in the row under the tapped user.
+  const detail = sel && (
+    <>
+      <UserPhoto user={sel} size={96} big />
+      <h2 className="x-ct x-usr-dname" tabIndex={-1}>{sel.name || '—'}</h2>
+      <p className="x-cs x-usr-demail">{sel.email}</p>
+      <div className="x-news-pills x-usr-dpills"><RolePill role={sel.role} /><StatusPill user={sel} showArchived={showArchived} /></div>
+      <dl className="x-usr-info">
+        {sel.department && <div><dt>Department</dt><dd>{sel.department}</dd></div>}
+        {sel.created_at && <div><dt>Created</dt><dd>{formatDate(sel.created_at)}</dd></div>}
+        {sel.role === 'student' && filled(sel.lrn) && <div><dt>LRN</dt><dd>{filled(sel.lrn)}</dd></div>}
+        {filled(sel.phone) && <div><dt>Phone</dt><dd>{filled(sel.phone)}</dd></div>}
+        {formatDate(dayOf(filled(sel.date_of_birth)), '') && <div><dt>Date of birth</dt><dd>{formatDate(dayOf(filled(sel.date_of_birth)))}</dd></div>}
+        {filled(sel.address) && <div><dt>Address</dt><dd>{filled(sel.address)}</dd></div>}
+        {filled(sel.bio) && <div><dt>About me</dt><dd className="x-usr-bio">{filled(sel.bio)}</dd></div>}
+        {/* G7: a student's emergency contact, from the same profiles row. */}
+        {sel.role === 'student' && filled(sel.emergency_contact_name) && <div><dt>Emergency contact</dt><dd>{filled(sel.emergency_contact_name)}</dd></div>}
+        {sel.role === 'student' && filled(sel.emergency_contact_relationship) && <div><dt>Relationship</dt><dd>{filled(sel.emergency_contact_relationship)}</dd></div>}
+        {sel.role === 'student' && filled(sel.emergency_contact_phone) && <div><dt>Contact number</dt><dd>{filled(sel.emergency_contact_phone)}</dd></div>}
+      </dl>
+      <div className="x-usr-dact">
+        <button type="button" className="x-btn x-usr-edit" aria-label={`Edit ${nameOf(sel)}`} onClick={() => openEditUser(sel)}>Edit</button>
+        {!showArchived && sel.can_resend_invitation && (
+          <button
+            type="button"
+            className="x-btn"
+            aria-label={`Resend invitation to ${nameOf(sel)}`}
+            disabled={resendingId === sel.id}
+            onClick={async () => {
+              // ---- TEMPORARY copy (UsersTab.jsx:137-138) ----
+              const u = sel;
+              setResendingId(u.id);
+              try { await resendInvitation(u); } finally { setResendingId(null); }
+            }}
+          >Resend invitation</button>
+        )}
+        <button type="button" className={`x-btn ${showArchived ? 'pri' : 'dng'}`}
+          aria-label={`${showArchived ? 'Restore' : 'Archive'} ${nameOf(sel)}`} onClick={() => archiveOrRestore(sel)}>
+          {showArchived ? 'Restore' : 'Archive'}
+        </button>
+      </div>
+    </>
+  );
 
   return (
     <>
@@ -177,7 +230,8 @@ const ClarityAdminUsersTab = () => {
                   <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Email</th><th scope="col">Status</th></tr></thead>
                   <tbody>
                     {filteredUsers.map(u => (
-                      <tr key={u.id} className={sel?.id === u.id ? 'o-sel' : undefined} onClick={() => pick(u.id)}>
+                      <Fragment key={u.id}>
+                      <tr className={sel?.id === u.id ? 'o-sel' : undefined} onClick={() => pick(u.id)}>
                         <td>
                           <button type="button" className="x-usr-pick nm" data-user-id={u.id}
                             aria-pressed={sel?.id === u.id}>
@@ -189,6 +243,18 @@ const ClarityAdminUsersTab = () => {
                         <td>{u.email}</td>
                         <td><StatusPill user={u} showArchived={showArchived} /></td>
                       </tr>
+                      {narrow && sel?.id === u.id && (
+                        <tr className="x-usr-inline">
+                          <td colSpan={4}>
+                            <section ref={detailRef} className="x-card x-pad x-usr-detail" aria-label="Selected user">
+                              {detail}
+                              <button type="button" className="x-btn x-usr-close" aria-label={`Close the profile of ${nameOf(sel)}`}
+                                onClick={() => closeInline(sel.id)}>Close</button>
+                            </section>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     ))}
                     {filteredUsers.length === 0 && (
                       <tr><td colSpan={4} className="x-empty">
@@ -208,52 +274,11 @@ const ClarityAdminUsersTab = () => {
             <p className="x-cs x-usr-foot">Showing {filteredUsers.length} of {users.length} users</p>
           </div>
 
-          <section ref={detailRef} className="x-card x-pad x-usr-detail" aria-label="Selected user">
-            {sel ? (
-              <>
-                <UserPhoto user={sel} size={96} big />
-                <h2 className="x-ct x-usr-dname" tabIndex={-1}>{sel.name || '—'}</h2>
-                <p className="x-cs x-usr-demail">{sel.email}</p>
-                <div className="x-news-pills x-usr-dpills"><RolePill role={sel.role} /><StatusPill user={sel} showArchived={showArchived} /></div>
-                <dl className="x-usr-info">
-                  {sel.department && <div><dt>Department</dt><dd>{sel.department}</dd></div>}
-                  {sel.created_at && <div><dt>Created</dt><dd>{formatDate(sel.created_at)}</dd></div>}
-                  {sel.role === 'student' && filled(sel.lrn) && <div><dt>LRN</dt><dd>{filled(sel.lrn)}</dd></div>}
-                  {filled(sel.phone) && <div><dt>Phone</dt><dd>{filled(sel.phone)}</dd></div>}
-                  {formatDate(dayOf(filled(sel.date_of_birth)), '') && <div><dt>Date of birth</dt><dd>{formatDate(dayOf(filled(sel.date_of_birth)))}</dd></div>}
-                  {filled(sel.address) && <div><dt>Address</dt><dd>{filled(sel.address)}</dd></div>}
-                  {filled(sel.bio) && <div><dt>About me</dt><dd className="x-usr-bio">{filled(sel.bio)}</dd></div>}
-                  {/* G7: a student's emergency contact, from the same profiles row. */}
-                  {sel.role === 'student' && filled(sel.emergency_contact_name) && <div><dt>Emergency contact</dt><dd>{filled(sel.emergency_contact_name)}</dd></div>}
-                  {sel.role === 'student' && filled(sel.emergency_contact_relationship) && <div><dt>Relationship</dt><dd>{filled(sel.emergency_contact_relationship)}</dd></div>}
-                  {sel.role === 'student' && filled(sel.emergency_contact_phone) && <div><dt>Contact number</dt><dd>{filled(sel.emergency_contact_phone)}</dd></div>}
-                </dl>
-                <div className="x-usr-dact">
-                  <button type="button" className="x-btn x-usr-edit" aria-label={`Edit ${nameOf(sel)}`} onClick={() => openEditUser(sel)}>Edit</button>
-                  {!showArchived && sel.can_resend_invitation && (
-                    <button
-                      type="button"
-                      className="x-btn"
-                      aria-label={`Resend invitation to ${nameOf(sel)}`}
-                      disabled={resendingId === sel.id}
-                      onClick={async () => {
-                        // ---- TEMPORARY copy (UsersTab.jsx:137-138) ----
-                        const u = sel;
-                        setResendingId(u.id);
-                        try { await resendInvitation(u); } finally { setResendingId(null); }
-                      }}
-                    >Resend invitation</button>
-                  )}
-                  <button type="button" className={`x-btn ${showArchived ? 'pri' : 'dng'}`}
-                    aria-label={`${showArchived ? 'Restore' : 'Archive'} ${nameOf(sel)}`} onClick={() => archiveOrRestore(sel)}>
-                    {showArchived ? 'Restore' : 'Archive'}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p className="x-empty">Select a user to see their profile.</p>
-            )}
-          </section>
+          {!narrow && (
+            <section ref={detailRef} className="x-card x-pad x-usr-detail" aria-label="Selected user">
+              {sel ? detail : <p className="x-empty">Select a user to see their profile.</p>}
+            </section>
+          )}
         </div>
       </div>
 

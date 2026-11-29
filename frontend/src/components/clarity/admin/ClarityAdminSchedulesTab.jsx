@@ -18,6 +18,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2, Plus } from 'lucide-react';
 import { useDelayedFlag } from '../../../lib/useDelayedFlag';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { useAdminContext } from '../../../pages/dashboards/admin/AdminContext';
 import ScheduleFormDialog from '../../../pages/dashboards/admin/shared/ScheduleFormDialog';
 import SchoolYearNotice from '../../../pages/dashboards/admin/shared/SchoolYearNotice';
@@ -246,6 +247,10 @@ const ClarityAdminSchedulesTab = () => {
     if (!sectionsLoading && !sectionsError && firstSectionId && !openIsKnown) setOpenSectionId(firstSectionId);
   }, [sectionsLoading, sectionsError, firstSectionId, openIsKnown, setOpenSectionId]);
 
+  // U-A-3 (A7): on phones (< 768px, and phones turned sideways) the timetable is a day-by-day list;
+  // the table stays from 768px.
+  const phone = useMediaQuery('(max-width: 767.98px), (max-width: 1023.98px) and (max-height: 500px)');
+
   // "Add class" moves to the subject list, where each subject has its Add.
   const subjectsCardRef = useRef(null);
   const goToAdd = () => {
@@ -263,7 +268,7 @@ const ClarityAdminSchedulesTab = () => {
             <p className="x-sub">Weekly timetable by section.</p>
           </div>
           <div className="x-act">
-            <label className="x-sr" htmlFor="x-sch-section">Section</label>
+            <label className="x-sch-label" htmlFor="x-sch-section">Section</label>
             <select id="x-sch-section" className="x-select x-sch-pick" value={openSectionId || ''}
               onChange={e => setOpenSectionId(e.target.value || null)}>
               <option value="">Choose a section…</option>
@@ -313,6 +318,41 @@ const ClarityAdminSchedulesTab = () => {
                 </>
               ) : slots.length === 0 ? (
                 <p className="x-empty">No classes scheduled for {openSection.name} yet.</p>
+              ) : phone ? (
+                <div className="x-sch-days">
+                  {days.map(day => {
+                    const periods = sectionPeriods.filter(r => r.day_of_week === day)
+                      .sort((a, b) => hhmm(a.start_time).localeCompare(hhmm(b.start_time)) || hhmm(a.end_time).localeCompare(hhmm(b.end_time)));
+                    return (
+                      <div key={day} className="x-sch-day">
+                        <h2 className="x-sch-dayh">{day}</h2>
+                        {periods.length === 0 ? <p className="x-cs">No classes</p> : (
+                          <ul className="x-sch-list">
+                            {periods.map(r => {
+                              const subject = subjectLabel(r);
+                              const teacher = nameOf(teachers, r.teacher_id);
+                              const start = hhmm(r.start_time); const end = hhmm(r.end_time);
+                              return (
+                                <li key={r.id} className={`x-sch-block x-sch-item ${colourFor(subjectKey(r))}`}>
+                                  <span className="x-sch-info">
+                                    <span className="x-sch-itime"><span aria-hidden="true">{clock(start)} – {clock(end)}</span><span className="x-sr">{clock(start, true)} to {clock(end, true)}</span></span>
+                                    <b>{subject}</b>
+                                    <span>{teacher}</span>
+                                    {r.room_number && <span>{r.room_number}</span>}
+                                  </span>
+                                  <button type="button" className="x-sch-del archive-action"
+                                    aria-label={`Delete ${teacher}'s ${r.day_of_week} schedule`}
+                                    title="Delete"
+                                    onClick={() => deleteSchedule(r.id, () => focusSubject(subjectKey(r)))}><Trash2 size={16} aria-hidden="true" /></button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               ) : (
                 <div className="x-tw">
                   <table className="x-sch-table">

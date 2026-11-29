@@ -42,8 +42,8 @@ const escape = () => fireEvent.keyDown(document, { key: 'Escape' });
 
 afterEach(() => { cleanup(); h.narrow = false; });
 
-describe('Sections: View profile opens over the class list', () => {
-  it.each([false, true])('from an active row (narrow=%s): opens, Escape closes only the profile, focus returns', async (narrow) => {
+describe('Sections: View profile replaces the class list, Back returns to it (U-A-5)', () => {
+  it.each([false, true])('from an active row (narrow=%s): opens in place of the list, Escape goes back to the list, focus returns', async (narrow) => {
     h.narrow = narrow;
     h.ctx = sectionsCtx();
     render(<SectionsTab />);
@@ -52,29 +52,27 @@ describe('Sections: View profile opens over the class list', () => {
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByRole('dialog', { name: 'Student profile: Ana Reyes' })).toBeTruthy());
     await waitFor(() => expect(screen.queryByText('Loading profile…')).toBeNull());
-    // The class list is still there underneath, and cannot be reached.
-    const classList = screen.getByRole('dialog', { name: '7-Rizal — Class List', hidden: true });
-    expect(classList.closest('.modal-overlay').inert).toBe(true);
+    // One dialog at a time: the class list is closed while the profile is open.
+    expect(screen.queryByRole('dialog', { name: '7-Rizal — Class List', hidden: true })).toBeNull();
 
     await act(async () => { escape(); });
     expect(screen.queryByRole('dialog', { name: /Student profile/ })).toBeNull();
     expect(h.ctx.closeClassList).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: '7-Rizal — Class List' })).toBeTruthy();
-    expect(classList.closest('.modal-overlay').inert).toBe(false);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'View profile of Ana Reyes' }));
     expect(screen.getByText('Ana Reyes')).toBeTruthy();
   });
 
-  it('from a "Previously in this section" row, closed with the Close button', async () => {
+  it('from a "Previously in this section" row, closed with the Back button', async () => {
     h.ctx = sectionsCtx();
     render(<SectionsTab />);
     const button = screen.getByRole('button', { name: 'View profile of Ben Cruz', hidden: true });
     button.focus();
     fireEvent.click(button);
     const profile = await screen.findByRole('dialog', { name: /Student profile/ });
-    await act(async () => { fireEvent.click(within(profile).getByRole('button', { name: 'Close' })); });
+    await act(async () => { fireEvent.click(within(profile).getByRole('button', { name: 'Back' })); });
     expect(screen.queryByRole('dialog', { name: /Student profile/ })).toBeNull();
-    expect(document.activeElement).toBe(button);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'View profile of Ben Cruz' }));
     expect(h.ctx.closeClassList).not.toHaveBeenCalled();
   });
 });

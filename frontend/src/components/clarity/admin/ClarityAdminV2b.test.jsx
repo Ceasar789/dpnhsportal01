@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 
 const h = vi.hoisted(() => ({ ctx: {} }));
 vi.mock('../../../pages/dashboards/admin/AdminContext', () => ({ useAdminContext: () => h.ctx }));
-vi.mock('../../../lib/useMediaQuery', () => ({ useIsNarrow: () => false, useMediaQuery: () => false }));
+vi.mock('../../../lib/useMediaQuery', () => ({ useIsNarrow: () => false, useMediaQuery: (q) => Boolean(window.matchMedia?.(q)?.matches) }));
 vi.mock('../../../hooks/useSignedPhotoUrl', () => ({ useSignedPhotoUrl: () => null }));
 vi.mock('../../../pages/dashboards/admin/shared/StudentProfileSheet', () => ({ default: () => null }));
 
@@ -88,7 +88,7 @@ describe('V2b Users', () => {
     expect(within(cell).queryByRole('button')).toBeNull();
   });
 
-  it('one-column layout: tapping a name brings the profile into view and focuses the name', () => {
+  it('one-column layout: tapping a name opens the profile under the row, scrolls only as needed and focuses the name (U-A-2)', () => {
     narrow(true);
     h.ctx = usersCtx();
     const scrolled = [];
@@ -97,7 +97,7 @@ describe('V2b Users', () => {
     render(<ClarityAdminUsersTab />);
     fireEvent.click(screen.getByRole('button', { name: /Ben Cruz/ }));
     const detail = screen.getByRole('region', { name: 'Selected user' });
-    expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
     expect(scrolled[0]).toBe(detail);
     expect(document.activeElement).toBe(within(detail).getByRole('heading', { level: 2, name: 'Ben Cruz' }));
     delete Element.prototype.scrollIntoView;

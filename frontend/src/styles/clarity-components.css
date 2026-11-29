@@ -101,6 +101,7 @@ html.theme-clarity .x-table.x-subj-table .x-sub-cell, html.theme-clarity .x-tabl
 /* A3: Admin Schedules (weekly timetable for one section) and Calendar (week
    view of all-day event blocks; the month view is the classic one). */
 html.theme-clarity .x-sch-pick { min-width: min(220px, 100%); max-width: 100%; }
+html.theme-clarity .x-sch-label { align-self: center; font-size: 13px; font-weight: 600; color: var(--cl-tx); }
 html.theme-clarity .x-sch-setup { margin-bottom: 16px; }
 html.theme-clarity .x-sch-setup p { margin: 4px 0 0; }
 html.theme-clarity .x-sch-card { padding: 16px; margin-bottom: 16px; }
@@ -118,6 +119,16 @@ html.theme-clarity .x-sch-block.c4 { background: var(--cl-wa-s); color: var(--cl
 html.theme-clarity .x-sch-block.c5 { background: var(--cl-bg); color: var(--cl-mu); }
 html.theme-clarity .x-sch-del { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; }
 html.theme-clarity .x-sch-del:focus-visible, html.theme-clarity .x-cal-ev:focus-visible { outline: 2px solid var(--cl-ac); outline-offset: 2px; }
+/* U-A-3 (A7): the phone timetable, day by day (rendered under 768px only); whole words, a 44px Delete. */
+html.theme-clarity .x-sch-dayh { margin: 16px 0 8px; font-size: 14px; font-weight: 700; color: var(--cl-tx); }
+html.theme-clarity .x-sch-day:first-child .x-sch-dayh { margin-top: 0; }
+html.theme-clarity .x-sch-list { margin: 0; padding: 0; list-style: none; }
+html.theme-clarity .x-sch-block.x-sch-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 8px 10px 12px; overflow-wrap: break-word; }
+html.theme-clarity .x-sch-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html.theme-clarity .x-sch-itime { font-weight: 600; }
+html.theme-clarity .x-sch-item .x-sch-del { position: static; width: 44px; height: 44px; }
+/* The table (from 768px): words never break letter by letter in a class block; the table scrolls in its card when it must. */
+html.theme-clarity .x-sch-table .x-sch-block { overflow-wrap: normal; }
 html.theme-clarity .x-calpage { display: block; min-width: 0; }
 html.theme-clarity .x-cal-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 html.theme-clarity .x-cal-card { padding: 16px; }
@@ -181,6 +192,8 @@ html.theme-clarity .x-usr-layout { display: grid; grid-template-columns: minmax(
 html.theme-clarity .x-usr-list { padding: 0; overflow: hidden; }
 html.theme-clarity .x-usr-scroll { overflow-x: auto; }
 html.theme-clarity .x-table.x-usr-table { min-width: 600px; }
+/* U-A-2: the Role and Status pills keep whole words (the shared cells use overflow-wrap: anywhere). */
+html.theme-clarity .x-table.x-usr-table .x-badge { overflow-wrap: normal; }
 html.theme-clarity .x-usr-pick { min-height: 40px; padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 html.theme-clarity .x-usr-ava { flex: none; font-weight: 600; }
 html.theme-clarity .x-usr-foot { margin: 0; padding: 14px 20px; border-top: 1px solid var(--cl-bd); }
@@ -195,6 +208,11 @@ html.theme-clarity .x-usr-info dt { font-size: 12px; font-weight: 600; letter-sp
 html.theme-clarity .x-usr-info dd { margin: 2px 0 0; color: var(--cl-tx); overflow-wrap: anywhere; }
 html.theme-clarity .x-usr-dact { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 html.theme-clarity .x-usr-dact .x-btn { flex: 1 1 auto; }
+/* U-A-2 (A3): under 1100px the profile opens in a row right under the tapped user (one card wide), with Close. */
+html.theme-clarity .x-usr-table tr.x-usr-inline > td { padding: 0 12px 12px; }
+html.theme-clarity .x-usr-table tr.x-usr-inline:hover > td { background: transparent; }
+html.theme-clarity .x-usr-inline .x-usr-detail { margin: 0; }
+html.theme-clarity .x-usr-close { width: 100%; margin-top: 8px; }
 html.theme-clarity .x-usr-edit { border-color: transparent; background: none; }
 html.theme-clarity .x-usr-table tbody tr { cursor: pointer; }
 html.theme-clarity .x-usr-bio { white-space: pre-wrap; }
@@ -242,6 +260,15 @@ html.theme-clarity .x-tld-savecopy { display: grid; gap: 2px; min-width: 0; }
 html.theme-clarity .x-tld-savecopy b { display: inline-flex; align-items: center; gap: 6px; }
 html.theme-clarity .x-tld-savecopy span { font-size: 13px; opacity: .8; }
 html.theme-clarity .x-tld-saveact { display: flex; gap: 8px; }
+/* U-A-4 (A5): one focus ring on the Teaching Load search (the shared box also outlines its input: two rings). */
+html.theme-clarity .x-tld-search.x-search:focus-within { box-shadow: none; outline: 2px solid var(--cl-ac); outline-offset: 2px; }
+html.theme-clarity .x-tld-search.x-search input:focus-visible { outline: none; }
+/* Phones: the teacher's subjects open under the tapped teacher, with a full-width Close. */
+html.theme-clarity .x-tld-list > .x-tld-detail { min-width: 0; margin: 4px 0 8px; }
+html.theme-clarity .x-table.x-tld-table .x-tld-remove { overflow-wrap: normal; }
+/* The subjects table scrolls in its box; its visually hidden header text stays inside the box too (no page scroll at 320px). */
+html.theme-clarity .x-tld-scroll { position: relative; }
+html.theme-clarity .x-tld-close { width: 100%; margin-top: 12px; }
 /* A7: Admin System Settings (section list, one card per section, the classic save bar) */
 html.theme-clarity .x-set-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
 html.theme-clarity .x-set-nav { position: sticky; top: 16px; display: grid; gap: 4px; }
@@ -1120,6 +1147,9 @@ html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading
   html.theme-clarity .x-set-nav button { flex: none; min-height: 44px; }
   html.theme-clarity .x-tld-headact { width: 100%; justify-items: stretch; }
   html.theme-clarity .x-tld-tools { justify-content: flex-start; }
+  html.theme-clarity .x-tld-note, html.theme-clarity .x-tld-add > .x-cs { margin-top: 12px; }
+  html.theme-clarity .x-tld-addrow, html.theme-clarity .x-tld-saveact { gap: 12px; }
+  html.theme-clarity .x-tld-list { gap: 8px; }
   html.theme-clarity .x-tld-year { width: 100%; }
   html.theme-clarity .x-tld-year .x-input { flex: 1; width: auto; }
   html.theme-clarity .x-tld-teacher, html.theme-clarity .x-tld-remove { min-height: 48px; }

@@ -25,7 +25,7 @@
 //   - the leave dialog, :340-365 (the shared Modal, unchanged)
 // ============================================
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { UNSAFE_DataRouterContext, useBlocker } from 'react-router-dom';
 import { CheckCircle2, Copy, Lock, Plus, Search, UserRound } from 'lucide-react';
 import { useAdminContext } from '../../../pages/dashboards/admin/AdminContext';
@@ -35,6 +35,7 @@ import TeacherProfileSheet from '../../../pages/dashboards/admin/shared/TeacherP
 import { useTeachingLoadUnsavedChanges } from '../../../context/TeachingLoadUnsavedChangesContext';
 import { focusAfterRemoval } from '../../../lib/focusAfterRemoval';
 import { useDelayedFlag } from '../../../lib/useDelayedFlag';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { GRADE_LEVELS } from '../../../lib/academicRules';
 import Modal from '../../ui/Modal';
 import { Skeleton, SkeletonGroup, SkeletonTable } from '../../ui/Skeleton';
@@ -357,6 +358,177 @@ const ClarityAdminTeachingLoadTab = () => {
 
   const name = selectedTeacher ? teacherName(selectedTeacher) : '';
 
+  // U-A-4 (A5): on phones (< 768px, one column) the teacher's subjects open right
+  // under the tapped teacher (not after the whole list), with Close. It scrolls only
+  // as far as needed and focus goes to the name. From 768px the detail stays beside
+  // the list, as before.
+  const phone = useMediaQuery('(max-width: 767.98px)');
+  const detailRef = useRef(null);
+  const [reveal, setReveal] = useState(0);
+  const pickTeacher = (teacherId) => {
+    selectTeacher(teacherId);
+    if (phone) setReveal(n => n + 1);
+  };
+  useEffect(() => {
+    if (!reveal) return;
+    detailRef.current?.scrollIntoView?.({ block: 'nearest' });
+    detailRef.current?.querySelector('#teacher-detail-heading')?.focus({ preventScroll: true });
+  }, [reveal]);
+  // Close hands focus back to the teacher's button.
+  const closeInline = () => {
+    const id = selectedTeacherId;
+    selectTeacher('');
+    requestAnimationFrame(() => document.querySelector(`.x-tld-list [data-teacher-id="${id}"]`)?.focus());
+  };
+
+  // The teacher's subjects: the same section beside the list (from 768px) and under the tapped teacher (phones).
+  const detailSection = (
+    <section ref={detailRef} className="x-card x-pad x-tld-detail" aria-labelledby="teacher-detail-heading">
+      {!selectedTeacher ? (
+        <div className="x-tld-empty">
+          <h2 id="teacher-detail-heading" className="x-ct">Select a teacher</h2>
+          <p className="x-cs">Select a teacher to begin assigning subjects.</p>
+        </div>
+      ) : (
+        <>
+          <div className="x-tld-dhead">
+            <div style={{ minWidth: 0 }}>
+              <p className="x-tld-eyebrow">{grade} · {schoolYear}</p>
+              <h2 id="teacher-detail-heading" className="x-ct" tabIndex={-1}>{name}</h2>
+              <div className="x-news-pills">
+                {selectedTeacher.department && <span className="x-cs">{selectedTeacher.department}</span>}
+                {selectedTeacher.status && (
+                  <span className={`x-badge ${STATUS_TONE[statusClass(selectedTeacher.status)]}`}>{statusLabel(selectedTeacher.status)}</span>
+                )}
+              </div>
+            </div>
+            <button type="button" className="x-btn" aria-describedby="teacher-detail-heading" onClick={() => setProfileOpen(true)}>
+              <UserRound size={15} aria-hidden="true" />
+              View profile
+            </button>
+          </div>
+          {selectedLock.note && <p className="x-cs x-tld-note">{selectedLock.note}</p>}
+
+          <div className="x-tld-add">
+            <label className="x-label" htmlFor="teaching-subject">Add subject</label>
+            {subjectsError && (
+              <p className="x-empty">
+                Could not load subjects.{' '}
+                <button type="button" className="x-btn" onClick={() => fetchSubjects()}>Retry</button>
+              </p>
+            )}
+            <div className="x-tld-addrow">
+              <select id="teaching-subject" ref={subjectSelectRef} className="x-select"
+                aria-invalid={missingSubject || undefined} aria-describedby={missingSubject ? 'teaching-subject-error' : undefined}
+                disabled={saving}
+                value={selectedSubjectId} onChange={event => setSelectedSubjectId(event.target.value)}>
+                <option value="">Select subject…</option>
+                {activeSubjects.map(subject => (
+                  <option key={subject.id} value={subject.id}>{subject.name}</option>
+                ))}
+              </select>
+              <button type="button" className="x-btn pri" onClick={addSubject} disabled={saving}>
+                <Plus size={15} aria-hidden="true" />
+                Add assignment
+              </button>
+            </div>
+            {missingSubject && <p className="x-tld-err" id="teaching-subject-error">Choose a subject to add for {grade}.</p>}
+            <p className="x-cs">Subjects appear below immediately and are saved when you press Save.</p>
+          </div>
+
+          <div className="x-tld-rows">
+            <h3 className="x-tld-rows-title">Assigned subjects ({selectedRows.length})</h3>
+            {teachingLoadLoading ? (
+              <>
+                <p className="x-sr" role="status">Loading teaching load…</p>
+                <SkeletonGroup className="x-tld-scroll">
+                  <table className="x-table x-tld-table">
+                    <thead><tr><th scope="col"><Skeleton inline h="0.8em" w={56} /></th><th scope="col" /></tr></thead>
+                    <tbody>
+                      <SkeletonTable rows={3} cols={2} cell={c => (c === 0 ? <Skeleton inline h="0.8em" w={160} /> : <span className="x-btn x-tld-remove"><Skeleton inline h="0.8em" w={52} /></span>)} />
+                    </tbody>
+                  </table>
+                </SkeletonGroup>
+              </>
+            ) : selectedRows.length === 0 ? (
+              <p className="x-empty"><b>No subjects assigned yet.</b> Use the selector above to assign the first subject.</p>
+            ) : (
+              <div className="x-tld-scroll">
+                <table className="x-table x-tld-table" aria-label={`Subjects assigned to ${name} for ${grade}`}>
+                  <thead><tr><th scope="col">Subject</th><th scope="col"><span className="x-sr">Actions</span></th></tr></thead>
+                  <tbody>
+                    {selectedRows.map(row => {
+                      const subject = subjectById.get(row.subject_id);
+                      const label = subject?.name || subject?.code || 'Unknown subject';
+                      if (row.locked) {
+                        // Not removable: nothing here to press.
+                        return (
+                          <tr key={`locked-${row.subject_id}`}>
+                            <td>
+                              <span className="x-tld-subj">
+                                <Lock size={14} aria-hidden="true" />
+                                <b>{label}</b> <span>(department)</span><span className="x-sr">, locked</span>
+                                {row.source === 'locked' && <span className="x-cs">not saved for this grade yet</span>}
+                              </span>
+                            </td>
+                            <td />
+                          </tr>
+                        );
+                      }
+                      return (
+                        <tr key={row.source === 'pending' ? `pending-${row.pendingIndex}` : row.id}>
+                          <td>
+                            <span className="x-tld-subj">
+                              <b>{label}</b>
+                              {row.source === 'pending' && <span className="x-badge in">New</span>}
+                            </span>
+                          </td>
+                          <td className="x-tld-act">
+                            <button type="button" className="x-btn x-tld-remove"
+                              disabled={saving}
+                              aria-label={`Remove ${label} from ${name} for ${grade}`}
+                              onClick={event => removeSubject(row, event.currentTarget)}>
+                              Remove
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className={`x-savebar x-tld-savebar${isDirty ? ' dirty' : ''}`} aria-live="polite">
+            <div className="x-tld-savecopy">
+              <b>
+                {isDirty ? 'Unsaved changes'
+                  : lockedUnsavedHere ? `${selectedLock.subject.name} (department) is not saved for ${grade} yet`
+                    : <><CheckCircle2 size={16} aria-hidden="true" /> All changes saved</>}
+              </b>
+              {isDirty && (
+                <span>{unsavedCount} change{unsavedCount === 1 ? '' : 's'} across this teaching load</span>
+              )}
+            </div>
+            {(isDirty || lockedUnsavedHere) && (
+              <div className="x-tld-saveact">
+                {isDirty && <button type="button" className="x-btn gh" onClick={discardChanges} disabled={saving}>Discard</button>}
+                <button type="button" className="x-btn pri" aria-busy={saving || undefined} onClick={saveChanges}>
+                  {saving ? 'Saving assignment…' : 'Save'}
+                </button>
+              </div>
+            )}
+          </div>
+          {phone && (
+            <button type="button" className="x-btn x-tld-close" aria-label={`Close the subjects of ${name}`}
+              onClick={closeInline}>Close</button>
+          )}
+        </>
+      )}
+    </section>
+  );
+
   return (
     <div className="x-tld">
       {dataRouter && (
@@ -465,7 +637,8 @@ const ClarityAdminTeachingLoadTab = () => {
           <label className="x-search x-tld-search">
             <Search size={16} aria-hidden="true" />
             <span className="x-sr">Search teachers</span>
-            <input id="teacher-search" ref={searchRef} value={query}
+            <input id="teacher-search" ref={searchRef} value={query} type="search" name="portal-teacher-search"
+              autoComplete="new-password" autoCorrect="off" spellCheck="false"
               onChange={event => setQuery(event.target.value)} placeholder="Search teachers..." />
           </label>
 
@@ -500,161 +673,25 @@ const ClarityAdminTeachingLoadTab = () => {
                 || teachingLoad.some(row => row.teacher_id === teacher.id
                   && row.grade_level === grade && removalSet.has(row.id));
               return (
-                <button key={teacher.id} type="button"
+                <Fragment key={teacher.id}>
+                <button type="button" data-teacher-id={teacher.id}
                   className={`x-tld-teacher${selectedTeacherId === teacher.id ? ' on' : ''}`}
                   aria-pressed={selectedTeacherId === teacher.id}
-                  onClick={() => selectTeacher(teacher.id)}>
+                  onClick={() => pickTeacher(teacher.id)}>
                   <span className="x-avatar sm tint" aria-hidden="true">{teacherInitials(teacher)}</span>
                   <span className="x-tld-tcopy">
                     <b>{teacherName(teacher)}</b>
                     <span>{count} assignment{count === 1 ? '' : 's'}{hasPending ? ' · unsaved changes' : ''}</span>
                   </span>
                 </button>
+                {phone && selectedTeacherId === teacher.id && detailSection}
+                </Fragment>
               );
             })}
           </div>
         </section>
 
-        <section className="x-card x-pad x-tld-detail" aria-labelledby="teacher-detail-heading">
-          {!selectedTeacher ? (
-            <div className="x-tld-empty">
-              <h2 id="teacher-detail-heading" className="x-ct">Select a teacher</h2>
-              <p className="x-cs">Select a teacher to begin assigning subjects.</p>
-            </div>
-          ) : (
-            <>
-              <div className="x-tld-dhead">
-                <div style={{ minWidth: 0 }}>
-                  <p className="x-tld-eyebrow">{grade} · {schoolYear}</p>
-                  <h2 id="teacher-detail-heading" className="x-ct">{name}</h2>
-                  <div className="x-news-pills">
-                    {selectedTeacher.department && <span className="x-cs">{selectedTeacher.department}</span>}
-                    {selectedTeacher.status && (
-                      <span className={`x-badge ${STATUS_TONE[statusClass(selectedTeacher.status)]}`}>{statusLabel(selectedTeacher.status)}</span>
-                    )}
-                  </div>
-                </div>
-                <button type="button" className="x-btn" aria-describedby="teacher-detail-heading" onClick={() => setProfileOpen(true)}>
-                  <UserRound size={15} aria-hidden="true" />
-                  View profile
-                </button>
-              </div>
-              {selectedLock.note && <p className="x-cs x-tld-note">{selectedLock.note}</p>}
-
-              <div className="x-tld-add">
-                <label className="x-label" htmlFor="teaching-subject">Add subject</label>
-                {subjectsError && (
-                  <p className="x-empty">
-                    Could not load subjects.{' '}
-                    <button type="button" className="x-btn" onClick={() => fetchSubjects()}>Retry</button>
-                  </p>
-                )}
-                <div className="x-tld-addrow">
-                  <select id="teaching-subject" ref={subjectSelectRef} className="x-select"
-                    aria-invalid={missingSubject || undefined} aria-describedby={missingSubject ? 'teaching-subject-error' : undefined}
-                    disabled={saving}
-                    value={selectedSubjectId} onChange={event => setSelectedSubjectId(event.target.value)}>
-                    <option value="">Select subject…</option>
-                    {activeSubjects.map(subject => (
-                      <option key={subject.id} value={subject.id}>{subject.name}</option>
-                    ))}
-                  </select>
-                  <button type="button" className="x-btn pri" onClick={addSubject} disabled={saving}>
-                    <Plus size={15} aria-hidden="true" />
-                    Add assignment
-                  </button>
-                </div>
-                {missingSubject && <p className="x-tld-err" id="teaching-subject-error">Choose a subject to add for {grade}.</p>}
-                <p className="x-cs">Subjects appear below immediately and are saved when you press Save.</p>
-              </div>
-
-              <div className="x-tld-rows">
-                <h3 className="x-tld-rows-title">Assigned subjects ({selectedRows.length})</h3>
-                {teachingLoadLoading ? (
-                  <>
-                    <p className="x-sr" role="status">Loading teaching load…</p>
-                    <SkeletonGroup className="x-tld-scroll">
-                      <table className="x-table x-tld-table">
-                        <thead><tr><th scope="col"><Skeleton inline h="0.8em" w={56} /></th><th scope="col" /></tr></thead>
-                        <tbody>
-                          <SkeletonTable rows={3} cols={2} cell={c => (c === 0 ? <Skeleton inline h="0.8em" w={160} /> : <span className="x-btn x-tld-remove"><Skeleton inline h="0.8em" w={52} /></span>)} />
-                        </tbody>
-                      </table>
-                    </SkeletonGroup>
-                  </>
-                ) : selectedRows.length === 0 ? (
-                  <p className="x-empty"><b>No subjects assigned yet.</b> Use the selector above to assign the first subject.</p>
-                ) : (
-                  <div className="x-tld-scroll">
-                    <table className="x-table x-tld-table" aria-label={`Subjects assigned to ${name} for ${grade}`}>
-                      <thead><tr><th scope="col">Subject</th><th scope="col"><span className="x-sr">Actions</span></th></tr></thead>
-                      <tbody>
-                        {selectedRows.map(row => {
-                          const subject = subjectById.get(row.subject_id);
-                          const label = subject?.name || subject?.code || 'Unknown subject';
-                          if (row.locked) {
-                            // Not removable: nothing here to press.
-                            return (
-                              <tr key={`locked-${row.subject_id}`}>
-                                <td>
-                                  <span className="x-tld-subj">
-                                    <Lock size={14} aria-hidden="true" />
-                                    <b>{label}</b> <span>(department)</span><span className="x-sr">, locked</span>
-                                    {row.source === 'locked' && <span className="x-cs">not saved for this grade yet</span>}
-                                  </span>
-                                </td>
-                                <td />
-                              </tr>
-                            );
-                          }
-                          return (
-                            <tr key={row.source === 'pending' ? `pending-${row.pendingIndex}` : row.id}>
-                              <td>
-                                <span className="x-tld-subj">
-                                  <b>{label}</b>
-                                  {row.source === 'pending' && <span className="x-badge in">New</span>}
-                                </span>
-                              </td>
-                              <td className="x-tld-act">
-                                <button type="button" className="x-btn x-tld-remove"
-                                  disabled={saving}
-                                  aria-label={`Remove ${label} from ${name} for ${grade}`}
-                                  onClick={event => removeSubject(row, event.currentTarget)}>
-                                  Remove
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              <div className={`x-savebar x-tld-savebar${isDirty ? ' dirty' : ''}`} aria-live="polite">
-                <div className="x-tld-savecopy">
-                  <b>
-                    {isDirty ? 'Unsaved changes'
-                      : lockedUnsavedHere ? `${selectedLock.subject.name} (department) is not saved for ${grade} yet`
-                        : <><CheckCircle2 size={16} aria-hidden="true" /> All changes saved</>}
-                  </b>
-                  {isDirty && (
-                    <span>{unsavedCount} change{unsavedCount === 1 ? '' : 's'} across this teaching load</span>
-                  )}
-                </div>
-                {(isDirty || lockedUnsavedHere) && (
-                  <div className="x-tld-saveact">
-                    {isDirty && <button type="button" className="x-btn gh" onClick={discardChanges} disabled={saving}>Discard</button>}
-                    <button type="button" className="x-btn pri" aria-busy={saving || undefined} onClick={saveChanges}>
-                      {saving ? 'Saving assignment…' : 'Save'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </section>
+        {!phone && detailSection}
       </div>
     </div>
   );

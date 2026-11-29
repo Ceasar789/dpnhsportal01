@@ -1,8 +1,8 @@
 // ============================================
 // FILE: src/pages/dashboards/admin/shared/StudentProfileSheet.jsx
 // A student's profile for the admin: read-only, except LRN and student
-// status. Opened from the Sections class list, so it is a dialog over that
-// dialog; Modal lets only the top one answer Escape and Tab.
+// status. Opened from the Sections class list, in its place (U-A-5: one
+// dialog at a time); the list passes closeLabel "Back" and reopens itself.
 // ============================================
 
 import { useCallback, useEffect, useState } from 'react';
@@ -49,7 +49,7 @@ const listStyle = { listStyle: 'none', margin: 0, padding: 0, display: 'grid', g
 const itemStyle = { border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: 'var(--space-8) var(--space-12)', color: 'var(--text)' };
 const mutedStyle = { color: 'var(--text-muted)', fontSize: 'var(--font-size-12)' };
 
-export default function StudentProfileSheet({ student, onClose }) {
+export default function StudentProfileSheet({ student, onClose, closeLabel = 'Close' }) {
   const { schoolYear, showToast } = useAdminContext();
   const studentId = student.id;
 
@@ -134,7 +134,7 @@ export default function StudentProfileSheet({ student, onClose }) {
       onClose={onClose}
       isDirty={dirty}
       footer={requestClose => (
-        <button type="button" className="btn btn-ghost" onClick={requestClose}>Close</button>
+        <button type="button" className="btn btn-ghost" onClick={requestClose}>{closeLabel}</button>
       )}
     >
       {loading ? (

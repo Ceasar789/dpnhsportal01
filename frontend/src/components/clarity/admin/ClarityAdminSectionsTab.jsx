@@ -13,8 +13,8 @@
 //   - the local state and handlers, :37-126 (without the phone row-sheet
 //     state, :40-41: the cards here show their actions at every width)
 //   - the Class List dialog and the student profile sheet (the shared Modal,
-//     unchanged, so the discard-changes guard, focus return and dialog
-//     stacking are the same)
+//     unchanged, so the discard-changes guard and focus return are the same;
+//     U-A-5: the profile replaces the list, one dialog at a time)
 //   - U4: the Add/Edit Section dialog is now the shared SectionFormDialog
 //     (pages/dashboards/admin/shared), rendered by this tab and the classic one
 // ============================================
@@ -66,7 +66,6 @@ const ClarityAdminSectionsTab = () => {
   } = useAdminContext();
 
   // ---- TEMPORARY copy (SectionsTab.jsx:37-126, without :40-41) ----
-  const [pick, setPick] = useState('');
   // UX-052: adding a student is two round trips. Without this the press
   // produces no visible change at all until the roster reloads.
   const [profileStudent, setProfileStudent] = useState(null);
@@ -79,6 +78,65 @@ const ClarityAdminSectionsTab = () => {
   };
 
   const [adding, setAdding] = useState(false);
+
+  // U-A-5 (A6): several students at once. The ticked students are added one by
+  // one, in list order, with the same addStudentToSection; the first failure
+  // stops the run (its toast says why) and the line under the list says how
+  // many were added.
+  const [picked, setPicked] = useState([]);
+  const [studentQuery, setStudentQuery] = useState('');
+  const [addResult, setAddResult] = useState('');
+  const togglePicked = (id) => setPicked(ids => (ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]));
+  const addPicked = async () => {
+    const ids = unassignedStudents.filter(s => picked.includes(s.id)).map(s => s.id);
+    if (ids.length === 0) return showToast('Choose a student to add', 'error');
+    setAdding(true);
+    setAddResult('');
+    let added = 0;
+    try {
+      for (const id of ids) {
+        if (!(await addStudentToSection(id))) break;
+        added += 1;
+      }
+    } finally { setAdding(false); }
+    setPicked(ids.slice(added));
+    setAddResult(added === ids.length
+      ? `${added} ${added === 1 ? 'student' : 'students'} added.`
+      : `Added ${added} of ${ids.length}. The rest were not added.`);
+  };
+  const closeList = () => {
+    setPicked([]);
+    setStudentQuery('');
+    setAddResult('');
+    closeClassList();
+  };
+
+  // U-A-5 (A6): one dialog at a time. View profile replaces the class list;
+  // Back (or Escape) brings the list back with focus on that student's View
+  // profile button, and closing the list then returns focus to its opener.
+  const backToRef = useRef(null);
+  const listOpenerRef = useRef('');
+  const backToList = () => {
+    backToRef.current = profileStudent?.id ?? null;
+    listOpenerRef.current = activeSection?.name ?? '';
+    setProfileStudent(null);
+  };
+  useEffect(() => {
+    const id = backToRef.current;
+    if (profileStudent || !id) return;
+    backToRef.current = null;
+    const button = document.querySelector(`.modal [data-profile-of="${id}"]`);
+    const shut = button?.closest('details');
+    if (shut) shut.open = true;
+    button?.focus();
+  }, [profileStudent]);
+  useEffect(() => {
+    const name = listOpenerRef.current;
+    if (activeSection || !name) return;
+    listOpenerRef.current = '';
+    if (document.activeElement && document.activeElement !== document.body) return;
+    [...document.querySelectorAll('button[aria-label]')].find(b => b.getAttribute('aria-label') === `Class list for ${name}`)?.focus();
+  }, [activeSection]);
   const [removingStudentId, setRemovingStudentId] = useState(null);
   const removingStudentRef = useRef(false);
 
@@ -115,13 +173,17 @@ const ClarityAdminSectionsTab = () => {
   };
 
   const beginCreate = () => openCreateSection();
-  const beginEdit = (section) => openEditSection(section);
+  const beginEdit = (section) => {
+    if (activeSection) closeList();
+    openEditSection(section);
+  };
   // Class setup line: the adviser and subject coverage, from the schedules and
   // subjects already loaded for the year. A failed read never reads as "0 of".
   const classSetupReady = Array.isArray(schedules) && Array.isArray(subjects);
   const activeSubjects = classSetupReady ? subjects.filter(subject => subject.is_active !== false) : [];
   const canOpenClassSetup = typeof setPage === 'function' && typeof setScheduleOpenSectionId === 'function';
   const openClassSetup = (section) => {
+    if (activeSection) closeList();
     setScheduleOpenSectionId(section.id);
     setPage('schedules');
   };
@@ -225,11 +287,11 @@ const ClarityAdminSectionsTab = () => {
       {/* ---- TEMPORARY copy (SectionsTab.jsx:218-452) ---- */}
       <SectionFormDialog />
 
-      {activeSection && (
+      {activeSection && !profileStudent && (
         <Modal
           open
           title={`${activeSection.name} — Class List`}
-          onClose={closeClassList}
+          onClose={closeList}
           isDirty={() => false}
           footer={(requestClose) => (
             <button className="btn btn-ghost" onClick={requestClose}>Close</button>
@@ -248,28 +310,55 @@ const ClarityAdminSectionsTab = () => {
               );
             })()}
 
-            <div className="form-row" style={{ display: 'flex', gap: 'var(--space-8)' }}>
-              <label className="sr-only" htmlFor="sections-add-student">Add a student</label>
-              <select id="sections-add-student" className="form-input" value={pick} onChange={e => setPick(e.target.value)}>
-                <option value="">Add a student…</option>
-                {unassignedStudents.map(s => <option key={s.id} value={s.id}>{s.name || s.email}</option>)}
-              </select>
-              {/* Rule B1: not disabled on an empty choice. A disabled button
-                  leaves the tab order and cannot say why it is unavailable,
-                  so the check runs on press and answers in words. */}
-              <Button
-                busy={adding}
-                busyLabel="Adding…"
-                onClick={async () => {
-                  if (!pick) return showToast('Choose a student to add', 'error');
-                  setAdding(true);
-                  try {
-                    const added = await addStudentToSection(pick);
-                    if (added) setPick('');
-                  } finally { setAdding(false); }
-                }}
-              >Add</Button>
-            </div>
+            {(() => {
+              const capacity = validateSectionCapacity(activeSection.capacity);
+              const seatsLeft = capacity.valid ? Math.max(0, capacity.value - classList.length) : 0;
+              const q = studentQuery.trim().toLowerCase();
+              const shown = q
+                ? unassignedStudents.filter(s => `${s.name || ''} ${s.email || ''}`.toLowerCase().includes(q))
+                : unassignedStudents;
+              const chosen = unassignedStudents.filter(s => picked.includes(s.id)).length;
+              return (
+                <fieldset style={{ border: 0, padding: 0, margin: '0 0 var(--space-12)', minWidth: 0 }}>
+                  <legend style={{ fontWeight: 600, color: 'var(--text)', padding: 0, marginBottom: 'var(--space-8)' }}>Add students</legend>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-8)' }}>
+                    <label className="sr-only" htmlFor="sections-add-search">Search students to add</label>
+                    <input id="sections-add-search" className="form-input" type="search" value={studentQuery}
+                      autoComplete="off" placeholder="Search students…" style={{ flex: '1 1 12rem', minWidth: 0, minHeight: 44 }}
+                      onChange={e => setStudentQuery(e.target.value)} />
+                    {/* Selects the students shown, only up to the seats left. */}
+                    <button type="button" className="btn btn-ghost" style={{ minHeight: 44 }}
+                      onClick={() => setPicked(shown.slice(0, seatsLeft).map(s => s.id))}>Select all</button>
+                  </div>
+                  {unassignedStudents.length === 0 ? (
+                    <p className="form-hint">No students left to add.</p>
+                  ) : shown.length === 0 ? (
+                    <p className="form-hint">No student matches “{studentQuery.trim()}”.</p>
+                  ) : (
+                    <ul aria-label="Students to add" style={{ listStyle: 'none', margin: 'var(--space-8) 0', padding: 0, maxHeight: 240, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
+                      {shown.map(s => (
+                        <li key={s.id}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-8)', minHeight: 44, padding: '0 var(--space-12)', cursor: 'pointer', color: 'var(--text)', overflowWrap: 'break-word', minWidth: 0 }}>
+                            <input type="checkbox" checked={picked.includes(s.id)} onChange={() => togglePicked(s.id)} />
+                            <span style={{ minWidth: 0 }}>{s.name || s.email}</span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-8)' }}>
+                    <p aria-live="polite" className={chosen > seatsLeft ? 'field-error' : 'form-hint'} style={{ margin: 0 }}>
+                      {chosen} of {unassignedStudents.length} selected, {seatsLeft} {seatsLeft === 1 ? 'seat' : 'seats'} left.
+                    </p>
+                    {/* Rule B1: not disabled on an empty choice. A disabled button
+                        leaves the tab order and cannot say why it is unavailable,
+                        so the check runs on press and answers in words. */}
+                    <Button busy={adding} busyLabel="Adding…" onClick={addPicked}>Add</Button>
+                  </div>
+                  {addResult && <p aria-live="polite" className="form-hint" style={{ margin: 'var(--space-8) 0 0' }}>{addResult}</p>}
+                </fieldset>
+              );
+            })()}
 
             {removal && (
               <fieldset aria-describedby="sections-remove-reason-help"
@@ -332,6 +421,7 @@ const ClarityAdminSectionsTab = () => {
                       className="icon-action"
                       aria-label={`View profile of ${c.name}`}
                       title="View profile"
+                      data-profile-of={c.student_id}
                       onClick={() => setProfileStudent({ id: c.student_id, name: c.name, email: c.email })}
                     ><UserRound size={15} aria-hidden="true" /></button><button
                       className="icon-action"
@@ -369,6 +459,7 @@ const ClarityAdminSectionsTab = () => {
                           className="icon-action"
                           aria-label={`View profile of ${member.name}`}
                           title="View profile"
+                          data-profile-of={member.student_id}
                           onClick={() => setProfileStudent({ id: member.student_id, name: member.name })}
                         ><UserRound size={15} aria-hidden="true" /></button></td>
                       </tr>
@@ -382,7 +473,7 @@ const ClarityAdminSectionsTab = () => {
       )}
 
       {activeSection && profileStudent && (
-        <StudentProfileSheet student={profileStudent} onClose={() => setProfileStudent(null)} />
+        <StudentProfileSheet student={profileStudent} onClose={backToList} closeLabel="Back" />
       )}
       {/* ---- end of the copy ---- */}
     </>

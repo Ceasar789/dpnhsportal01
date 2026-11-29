@@ -180,7 +180,7 @@ describe('no hover-only read-outs and nothing to tab to', () => {
 describe('sources', () => {
   const files = readdirSync(here).filter(n => /\.(jsx?|tsx?)$/.test(n) && !/\.test\./.test(n));
   it('the chart folder holds the four components and the shared helper', () => {
-    expect(files.sort()).toEqual(['Donut.jsx', 'ProgressRing.jsx', 'RankedBars.jsx', 'StackedBar.jsx', 'chartMath.js']);
+    expect(files.sort()).toEqual(['Donut.jsx', 'ProgressRing.jsx', 'RankedBars.jsx', 'SignInChart.jsx', 'StackedBar.jsx', 'chartMath.js']);
   });
   it.each(files)('%s imports no chart library and no app state, and has no timers or animation loops', (name) => {
     const text = readFileSync(join(here, name), 'utf8');

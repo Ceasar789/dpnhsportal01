@@ -11,6 +11,8 @@ import { supabase } from '../../../config/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { useDashboardTheme } from '../../../styles/dashboardTheme';
 import { withRetry } from '../../../lib/supabaseRetry';
+import { friendlyError } from '../../../lib/friendlyError';
+import { signinChartFlagEnabled } from '../../../lib/signinChartFlag';
 import { ACTIVITY_SELECT, toActivityRow } from '../../../lib/activityLog';
 import { publishedAtPatch } from '../../../lib/newsRules';
 import { backendRequest, isAmbiguousBackendRequestError } from '../../../lib/backendApi';
@@ -177,6 +179,42 @@ export const useAdminLogic = (userData) => {
       overviewSettled();
     }
   }, [overviewStarted, overviewSettled]);
+
+  const [signins, setSignins] = useState([]);
+  const [signinsLoading, setSigninsLoading] = useState(() => signinChartFlagEnabled());
+  const [signinsError, setSigninsError] = useState('');
+  const signinsRequestRef = useRef(0);
+
+  const fetchSignins = useCallback(async () => {
+    if (!signinChartFlagEnabled()) {
+      setSignins([]);
+      setSigninsError('');
+      setSigninsLoading(false);
+      return true;
+    }
+    const requestId = ++signinsRequestRef.current;
+    setSigninsLoading(true);
+    try {
+      const { data, error } = await withRetry(
+        () => supabase.rpc('eduscribe_admin_daily_signins', { p_days: 7 }),
+        { label: 'Sign-in activity fetch' }
+      );
+      if (error) {
+        if (requestId === signinsRequestRef.current) setSigninsError(friendlyError(error));
+        return false;
+      }
+      if (requestId === signinsRequestRef.current) {
+        setSignins(Array.isArray(data) ? data : []);
+        setSigninsError('');
+      }
+      return true;
+    } catch (e) {
+      if (requestId === signinsRequestRef.current) setSigninsError(friendlyError(e));
+      return false;
+    } finally {
+      if (requestId === signinsRequestRef.current) setSigninsLoading(false);
+    }
+  }, []);
 
   const logActivity = useCallback(async (action, details = '') => {
     // user_id must be the AUTH uid: the insert policy checks
@@ -1481,6 +1519,7 @@ export const useAdminLogic = (userData) => {
     const startTimer = setTimeout(() => {
       timeout(fetchStats());
       timeout(fetchLogs());
+      if (signinChartFlagEnabled()) timeout(fetchSignins());
       timeout(fetchRoleDist());
       timeout(fetchUsers());
       timeout(fetchNews());
@@ -1490,7 +1529,7 @@ export const useAdminLogic = (userData) => {
       timeout(fetchBackupHistory());
     }, 0);
     return () => clearTimeout(startTimer);
-  }, [fetchStats, fetchLogs, fetchRoleDist, fetchUsers, fetchNews, fetchCalEvents, fetchMemos, fetchSettings, fetchBackupHistory]);
+  }, [fetchStats, fetchLogs, fetchSignins, fetchRoleDist, fetchUsers, fetchNews, fetchCalEvents, fetchMemos, fetchSettings, fetchBackupHistory]);
 
   // The shared Toggle that used to live here is gone with its last call
   // site. It was UX-093's fix — a click-only div turned into a real
@@ -1527,7 +1566,7 @@ export const useAdminLogic = (userData) => {
     setSettings, setStats, setTheme, setToast, setTwoFactorAuth,
     setUDept, setUEmail, setUL, setULrn, setUName, setURole,
     setUSaving, setUserSearch, setUsers, setUStatus, setStatusFilter, setShowArchived, settings, settingsSaving, showToast,
-    stats, statsErrors, overviewLoading, theme, toast, today, twoFactorAuth, onlineUsers: onlineUserIds,
+    stats, statsErrors, overviewLoading, signins, signinsLoading, signinsError, fetchSignins, theme, toast, today, twoFactorAuth, onlineUsers: onlineUserIds,
     themePref, setThemePref, settingsDirty, settingsChangeCount, discardSettings,
     settingsStatus, settingsLoading: settingsStatus === 'idle' || settingsStatus === 'loading', settingsError,
     // The SAVED year (not the field being edited), for the academic tabs.

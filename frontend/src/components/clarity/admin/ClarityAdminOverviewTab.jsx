@@ -20,6 +20,8 @@ import ProgressRing from '../charts/ProgressRing';
 import Donut from '../charts/Donut';
 import StackedBar from '../charts/StackedBar';
 import RankedBars from '../charts/RankedBars';
+import SignInChart from '../charts/SignInChart';
+import { normalizeSigninSeries, shortMonthDay, signinChartFlagEnabled, signinTakeaway } from './signinChart';
 import { Skeleton, SkeletonCircle, SkeletonGroup } from '../../ui/Skeleton';
 
 // The school's static name (as in the final design). It is not stored in
@@ -131,10 +133,14 @@ const ClarityAdminOverviewTab = () => {
     calEvents = [], calLoading = false, calError = false,
     memos = [], memosLoading = false, memosError = '',
     activityLogs = [], activityError = '', fetchLogs,
+    signins = [], signinsLoading = false, signinsError = '', fetchSignins,
     setPage, openCreateUser, currentUserId,
   } = useAdminContext() || {};
   const slow = useDelayedFlag(overviewLoading);
   const [roleView, setRoleView] = useState('Donut');
+  const [signinView, setSigninView] = useState('Bars');
+  const showSigninChart = signinChartFlagEnabled();
+  const signinSeries = useMemo(() => (showSigninChart ? normalizeSigninSeries(signins) : null), [showSigninChart, signins]);
   const thisMonth = manilaDateToday(new Date()).slice(0, 7);
 
   const totalsKnown = !overviewLoading;
@@ -213,11 +219,39 @@ const ClarityAdminOverviewTab = () => {
               <h2 id="ov-signins" className="x-ct">Sign-in activity</h2>
               <p className="x-cs">Daily sign-ins, this week</p>
             </div>
+            {showSigninChart && !signinsLoading && !signinsError && signinSeries?.hasData && (
+              <Segmented label="Sign-in activity view" options={['Bars', 'Line', 'Area']} value={signinView} onChange={setSigninView} />
+            )}
           </div>
-          <div className="x-empty">
-            <p>No sign-in data yet</p>
-            <p className="x-cs">This chart is not switched on yet.</p>
-          </div>
+          {!showSigninChart ? (
+            <div className="x-empty">
+              <p>No sign-in data yet</p>
+              <p className="x-cs">This chart is not switched on yet.</p>
+            </div>
+          ) : signinsError ? (
+            <div role="alert" className="x-empty">
+              <p>{signinsError}</p>
+              {fetchSignins && <button type="button" className="x-btn" style={{ marginTop: 12 }} onClick={() => fetchSignins()}>Retry</button>}
+            </div>
+          ) : signinsLoading ? (
+            <>
+              <p className="x-sr">{slow ? 'Loading sign-in activity…' : ''}</p>
+              <SkeletonGroup><Skeleton h={170} r={10} /></SkeletonGroup>
+            </>
+          ) : !signinSeries?.hasData ? (
+            <div className="x-empty">
+              <p>No sign-in data yet</p>
+              <p className="x-cs">Daily sign-ins will appear here once recorded.</p>
+            </div>
+          ) : (
+            <>
+              <p className="x-si-takeaway">{signinTakeaway(signinSeries)}</p>
+              <SignInChart series={signinSeries} view={signinView} />
+              {signinSeries.trackedDays.length < signinSeries.days.length && (
+                <p className="x-cs x-si-note">Days before {shortMonthDay(signinSeries.trackingSince)} were not tracked yet.</p>
+              )}
+            </>
+          )}
         </section>
 
         <section className="x-card x-pad" aria-labelledby="ov-roles">

@@ -185,7 +185,7 @@ const ClarityAdminUsersTab = () => {
         </div>
 
         <div className="x-news-tools">
-          <label className="x-search">
+          <label className="x-search x-usr-search">
             <Search size={16} aria-hidden="true" />
             <span className="x-sr">Search users</span>
             <input type="search" name="portal-user-search" autoComplete="new-password" autoCorrect="off" spellCheck="false" placeholder="Search users..." value={userSearch} onChange={e => setUserSearch(e.target.value)} />

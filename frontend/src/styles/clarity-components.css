@@ -263,6 +263,7 @@ html.theme-clarity .x-tld-saveact { display: flex; gap: 8px; }
 /* U-A-4 (A5): one focus ring on the Teaching Load search (the shared box also outlines its input: two rings). */
 html.theme-clarity .x-tld-search.x-search:focus-within { box-shadow: none; outline: 2px solid var(--cl-ac); outline-offset: 2px; }
 html.theme-clarity .x-tld-search.x-search input:focus-visible { outline: none; }
+html.theme-clarity .x-usr-search.x-search input:focus-visible { outline: none; }
 /* Phones: the teacher's subjects open under the tapped teacher, with a full-width Close. */
 html.theme-clarity .x-tld-list > .x-tld-detail { min-width: 0; margin: 4px 0 8px; }
 html.theme-clarity .x-table.x-tld-table .x-tld-remove { overflow-wrap: normal; }

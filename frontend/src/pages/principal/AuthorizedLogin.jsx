@@ -5,15 +5,16 @@
 // Flow: username -> <username>@staff domain -> Supabase password sign-in (with the
 // security-check token when a site key is set) -> eduscribe_has_principal_role().
 // Wrong username, wrong password and "not allowed here" all show ONE message, and a
-// signed-in account without the role is signed out again. The second step (TOTP,
-// aal2) is PR-2b; until then a correct password stops at the second-step notice and
-// the /principal/* guard still refuses (it needs aal2).
+// signed-in account without the role is signed out again. Then the second step
+// (PR-2b, TwoStepSignIn): set up two devices the first time, a 6-digit code after
+// that; only then (aal2 + two devices) does it open /principal.
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../config/supabase';
 import TurnstileWidget from '../../components/ui/form/TurnstileWidget';
 import { CAPTCHA_MESSAGES, turnstileSiteKey } from '../../lib/turnstile';
 import { friendlyError, MESSAGES } from '../../lib/friendlyError';
 import { AUTHORIZED_LOGIN_MESSAGES as M, usernameToEmail } from '../../lib/principalFlag';
+import TwoStepSignIn from './TwoStepSignIn';
 import './principal.css';
 
 const ROBOTS = 'noindex, nofollow';
@@ -107,11 +108,7 @@ export default function AuthorizedLogin() {
         <p className="al-sub">EduScribe School Portal</p>
 
         {secondStep ? (
-          <div className="al-step" role="status">
-            <p className="al-step-title">Two-step verification</p>
-            <p className="al-step-text">Your password is correct. Two-step verification is needed to continue, and it is not available yet.</p>
-            <button type="button" className="al-btn al-btn-quiet" onClick={signOutAgain}>Sign out</button>
-          </div>
+          <TwoStepSignIn onSignOut={signOutAgain} />
         ) : (
           <form className="al-form" onSubmit={submit} noValidate>
             {error && (

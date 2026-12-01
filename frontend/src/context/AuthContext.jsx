@@ -9,8 +9,19 @@ import {
   remainingLockSeconds,
 } from '../lib/loginAttemptLimit';
 import { isActiveAccount, normalizeAccountStatus } from '../lib/accountStatus';
+import { AUTHORIZED_LOGIN_MESSAGES, principalEnabled } from '../lib/principalFlag';
 
 const AuthContext = createContext(null);
+
+// PR-2: any failure counts as "no", so the normal message is shown.
+const hasPrincipalRole = async () => {
+  try {
+    const { data, error } = await supabase.rpc('eduscribe_has_principal_role');
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+};
 
 // Unknown, empty or 'guest' (an invitation not yet completed) is null: "no
 // role". It must never fall back to 'student', which would open the student
@@ -382,9 +393,15 @@ export const AuthProvider = ({ children }) => {
         // No recognised role (guest, empty, a typo): no portal is right for
         // this account. Sign out, the same way an inactive account is refused.
         if (role === null) {
+          // PR-2: with the flag ON, a restricted-area account (checked by the
+          // database while still signed in) gets its own message. Flag OFF: no
+          // extra call, same message as before.
+          const restricted = principalEnabled() && await hasPrincipalRole();
           await supabase.auth.signOut();
           const roleErr = new Error('ROLE_UNKNOWN');
-          roleErr.userMessage = 'This account has no valid role. Please contact the administrator.';
+          roleErr.userMessage = restricted
+            ? AUTHORIZED_LOGIN_MESSAGES.normalLoginRefused
+            : 'This account has no valid role. Please contact the administrator.';
           throw roleErr;
         }
 

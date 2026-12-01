@@ -5,6 +5,7 @@ import { AuthProvider } from '../context/AuthContext';  // ✅ fixed path (moved
 import ProtectedRoute from './ProtectedRoute';
 import InvitationCallbackGuard from './InvitationCallbackGuard';
 import PageTransition from '../components/PageTransition';
+import principalRoutes from './principalRoutes';
 
 // Public Pages
 import Home     from '../pages/public/Home';
@@ -69,6 +70,9 @@ const AppRoutes = () => {
         <Route path="/admin-dashboard/*" element={
           <ProtectedRoute allowedRoles={['main_admin']}><AdminDashboard /></ProtectedRoute>
         } />
+
+        {/* PR-2: only when VITE_PRINCIPAL_ENABLED is '1'; otherwise nothing is added */}
+        {principalRoutes()}
 
         {/* 404 */}
         <Route path="*" element={

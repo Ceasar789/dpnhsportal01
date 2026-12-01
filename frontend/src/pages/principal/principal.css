@@ -1,0 +1,88 @@
+/* PR-2: Authorized log in page (.al-*) and the restricted-area shell (.pr-*).
+   Scoped classes only, no element rules, no motion (nothing animates, so no
+   reduced-motion block is needed). Colours from the approved design. */
+
+/* ---------- Authorized log in (public page: light only) ---------- */
+.al-page { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+  padding: 24px 16px; background: #F6F7FB; font-family: Inter, system-ui, sans-serif; color: #111827; box-sizing: border-box; }
+.al-card { width: 100%; max-width: 400px; background: #FFFFFF; border: 1px solid #E6E8F0; border-radius: 14px;
+  padding: 32px 24px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.al-logo { width: 72px; height: 72px; }
+.al-title { margin: 16px 0 4px; font-size: 22px; font-weight: 700; color: #111827; text-align: center; }
+.al-sub { margin: 0 0 24px; font-size: 14px; color: #5B6474; text-align: center; }
+.al-form { width: 100%; display: flex; flex-direction: column; min-width: 0; }
+.al-label { font-size: 14px; font-weight: 600; color: #111827; margin: 0 0 6px; }
+.al-input { width: 100%; min-height: 44px; font-size: 16px; padding: 10px 12px; border: 1px solid #C9CEDB;
+  border-radius: 10px; background: #FFFFFF; color: #111827; box-sizing: border-box; margin: 0 0 16px; min-width: 0; }
+.al-pass { position: relative; }
+.al-pass .al-input { padding-right: 72px; }
+.al-show { position: absolute; right: 4px; top: 0; min-height: 44px; min-width: 60px; border: 0; background: transparent;
+  color: #4338CA; font-weight: 600; font-size: 14px; cursor: pointer; border-radius: 8px; }
+.al-btn { width: 100%; min-height: 44px; border: 0; border-radius: 10px; background: #4338CA; color: #FFFFFF;
+  font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 4px; }
+.al-btn:hover { background: #3730A3; }
+.al-btn:disabled { opacity: .7; cursor: default; }
+.al-btn-quiet { background: #ECEBFD; color: #3730A3; }
+.al-btn-quiet:hover { background: #E9E8FB; }
+.al-error { margin: 0 0 16px; padding: 10px 12px; border-radius: 10px; background: #FDE4E1; color: #A12A1F;
+  font-size: 14px; overflow-wrap: anywhere; }
+.al-step { width: 100%; text-align: center; }
+.al-step-title { margin: 0 0 6px; font-weight: 700; color: #111827; }
+.al-step-text { margin: 0 0 16px; font-size: 14px; color: #5B6474; overflow-wrap: anywhere; }
+.al-foot { margin: 24px 0 0; font-size: 12px; color: #5B6474; text-align: center; }
+.al-input:focus-visible, .al-show:focus-visible, .al-btn:focus-visible, .al-error:focus-visible {
+  outline: 2px solid #4338CA; outline-offset: 2px; }
+
+/* ---------- Shell ---------- */
+.pr-shell { --pr-bg: #F6F7FB; --pr-card: #FFFFFF; --pr-line: #E6E8F0; --pr-text: #111827; --pr-mu: #5B6474;
+  --pr-ac: #4338CA; --pr-ac-h: #3730A3; --pr-tint: #ECEBFD;
+  min-height: 100vh; min-height: 100dvh; display: flex; background: var(--pr-bg); color: var(--pr-text);
+  font-family: Inter, system-ui, sans-serif; }
+.pr-shell.pr-dark { --pr-bg: #0F1220; --pr-card: #171B2E; --pr-line: #2A3050; --pr-text: #E8EAF4; --pr-mu: #A9B0C7;
+  --pr-ac: #A5A1F5; --pr-ac-h: #C4C1FA; --pr-tint: #262A4D; }
+.pr-skip { position: absolute; left: -9999px; }
+.pr-skip:focus { left: 12px; top: 12px; z-index: 10; background: var(--pr-card); color: var(--pr-text); padding: 10px 14px; border-radius: 10px; }
+.pr-side { width: 258px; flex: 0 0 258px; background: var(--pr-card); border-right: 1px solid var(--pr-line);
+  display: flex; flex-direction: column; padding: 20px 14px; box-sizing: border-box; }
+.pr-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; padding: 0 8px 20px; }
+.pr-nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.pr-nav-section { margin: 16px 8px 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--pr-mu); }
+.pr-nav-link { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px;
+  color: var(--pr-mu); text-decoration: none; font-weight: 600; font-size: 15px; }
+.pr-nav-link:hover { background: var(--pr-tint); color: var(--pr-text); }
+.pr-nav-link.is-active { background: var(--pr-tint); color: var(--pr-ac); }
+.pr-user { border-top: 1px solid var(--pr-line); padding-top: 12px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pr-user-name { flex: 1; min-width: 0; margin: 0 0 0 8px; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.pr-user-actions { display: flex; gap: 4px; }
+.pr-icon-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+  border: 1px solid var(--pr-line); border-radius: 10px; background: var(--pr-card); color: var(--pr-text); cursor: pointer; }
+.pr-icon-btn:hover { background: var(--pr-tint); }
+.pr-icon-btn:disabled { opacity: .6; cursor: default; }
+.pr-main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pr-top { height: 64px; flex: 0 0 64px; display: flex; align-items: center; justify-content: flex-end; padding: 0 20px;
+  background: var(--pr-card); border-bottom: 1px solid var(--pr-line); box-sizing: border-box; }
+.pr-top-actions { display: flex; gap: 8px; }
+.pr-bell { position: relative; }
+.pr-bell-panel { position: absolute; right: 0; top: 52px; width: 220px; max-width: calc(100vw - 32px); z-index: 5;
+  background: var(--pr-card); border: 1px solid var(--pr-line); border-radius: 14px; padding: 14px; font-size: 14px; color: var(--pr-mu); }
+.pr-content { flex: 1; padding: 24px; box-sizing: border-box; min-width: 0; }
+.pr-page-title { margin: 0 0 16px; font-size: 22px; font-weight: 700; }
+.pr-empty { background: var(--pr-card); border: 1px solid var(--pr-line); border-radius: 14px; padding: 32px 20px; text-align: center; }
+.pr-empty-title { margin: 0 0 6px; font-weight: 700; }
+.pr-empty-text { margin: 0; color: var(--pr-mu); font-size: 14px; overflow-wrap: anywhere; }
+.pr-bottom { display: none; }
+.pr-phone-only { display: none; }
+.pr-nav-link:focus-visible, .pr-icon-btn:focus-visible, .pr-content:focus-visible {
+  outline: 2px solid var(--pr-ac); outline-offset: 2px; }
+
+@media (max-width: 899px) {
+  .pr-side { display: none; }
+  .pr-phone-only { display: inline-flex; }
+  .pr-top { padding: 0 12px; }
+  .pr-content { padding: 16px 12px calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .pr-bottom { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--pr-card); border-top: 1px solid var(--pr-line); padding: 4px 4px env(safe-area-inset-bottom, 0px); z-index: 4; }
+  .pr-bottom .pr-nav-link { flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px; font-size: 12px;
+    min-height: 56px; text-align: center; min-width: 0; }
+  .pr-bottom .pr-nav-link span { overflow-wrap: anywhere; }
+}

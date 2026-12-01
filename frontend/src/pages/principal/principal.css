@@ -29,6 +29,15 @@
 .al-step { width: 100%; text-align: center; }
 .al-step-title { margin: 0 0 6px; font-weight: 700; color: #111827; }
 .al-step-text { margin: 0 0 16px; font-size: 14px; color: #5B6474; overflow-wrap: anywhere; }
+/* PR-2b: two-step setup (QR, setup key, device choice). Left-aligned form inside the centred step. */
+.al-step .al-form { text-align: left; }
+.al-device-tag { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #3730A3; }
+.al-qr { display: block; width: 184px; height: 184px; max-width: 100%; margin: 0 auto 12px; padding: 8px;
+  background: #FFFFFF; border: 1px solid #E6E8F0; border-radius: 10px; box-sizing: border-box; }
+.al-key { display: block; margin-top: 6px; font-family: ui-monospace, Consolas, monospace; font-size: 15px;
+  color: #111827; letter-spacing: .04em; overflow-wrap: anywhere; user-select: all; }
+.al-code { letter-spacing: .2em; }
+.al-devices { width: 100%; margin: 0 0 12px; text-align: left; }
 .al-foot { margin: 24px 0 0; font-size: 12px; color: #5B6474; text-align: center; }
 .al-input:focus-visible, .al-show:focus-visible, .al-btn:focus-visible, .al-error:focus-visible {
   outline: 2px solid #4338CA; outline-offset: 2px; }

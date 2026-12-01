@@ -1,11 +1,12 @@
 // PR-2: guard for /principal/*. Renders the page only when the flag is ON and
-// checkPrincipalAccess() says yes (session + aal2 + eduscribe_is_principal()).
+// checkPrincipalAccess() says yes (session + aal2 + eduscribe_is_principal()) and
+// hasTwoDevices() says yes (PR-2b, page-level gate).
 // Anything else, including any error, goes to /principal-login/. AuthContext is not
 // used: this account has no app role there (guest), so isAuthenticated is false for it.
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { principalEnabled } from '../lib/principalFlag';
-import { checkPrincipalAccess, LOGIN_PATH } from '../lib/principalAccess';
+import { checkPrincipalAccess, hasTwoDevices, LOGIN_PATH } from '../lib/principalAccess';
 import { Skeleton } from '../components/ui/Skeleton';
 
 export default function PrincipalRoute({ children }) {
@@ -15,7 +16,9 @@ export default function PrincipalRoute({ children }) {
   useEffect(() => {
     if (!enabled) return undefined;
     let live = true;
-    checkPrincipalAccess().then(ok => { if (live) setState(ok ? 'allowed' : 'denied'); });
+    checkPrincipalAccess()
+      .then(ok => ok && hasTwoDevices())
+      .then(ok => { if (live) setState(ok ? 'allowed' : 'denied'); });
     return () => { live = false; };
   }, [enabled]);
 

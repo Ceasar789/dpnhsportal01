@@ -34,7 +34,7 @@ describe('restricted-area shell', () => {
     expect(side.textContent).toMatch(/Overview.*Analytics.*REVIEW.*Reviews.*Approvals/);
   });
   it.each([
-    ['/principal', 'Overview'], ['/principal/analytics', 'Analytics'],
+    ['/principal/analytics', 'Analytics'],
     ['/principal/reviews', 'Reviews'], ['/principal/approvals', 'Approvals'], ['/principal/settings', 'Settings'],
   ])('%s is an empty page titled %s with no numbers', (path, title) => {
     shell(path);

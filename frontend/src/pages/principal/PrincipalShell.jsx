@@ -1,18 +1,19 @@
 // PR-2: the shell for /principal/*: white 258 px sidebar (logo, Overview, Analytics,
 // REVIEW: Reviews, Approvals, user card with Settings and Sign out), 64 px top bar
-// (bell, dark-mode button), bottom nav on phones. Pages are empty until PR-3/4/5 wire
-// real data; there are no numbers and no count badges yet (no fake data).
+// (bell, dark-mode button), bottom nav on phones. Overview has real counts (PR-4);
+// the other pages stay empty until PR-3/5 wire real data (no fake data).
 import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useNavigate, Navigate } from 'react-router-dom';
 import { BarChart3, Bell, CheckSquare, ClipboardList, LayoutDashboard, LogOut, Moon, Settings, Sun } from 'lucide-react';
 import { supabase } from '../../config/supabase';
 import { LOGIN_PATH } from '../../lib/principalAccess';
+import OverviewPage from './OverviewPage';
 import './principal.css';
 
 const THEME_KEY = 'eduscribe.pr.theme';
 
 const PAGES = [
-  { path: '', label: 'Overview', icon: LayoutDashboard, empty: 'School activity will appear here.' },
+  { path: '', label: 'Overview', icon: LayoutDashboard, Page: OverviewPage },
   { path: 'analytics', label: 'Analytics', icon: BarChart3, empty: 'Charts and trends will appear here.' },
   { path: 'reviews', label: 'Reviews', icon: ClipboardList, section: 'Review', empty: 'Activity reports to review will appear here.' },
   { path: 'approvals', label: 'Approvals', icon: CheckSquare, empty: 'Requests waiting for you will appear here.' },
@@ -131,7 +132,7 @@ export default function PrincipalShell() {
         <main id="pr-main" className="pr-content" tabIndex={-1}>
           <Routes>
             {PAGES.map(p => (
-              <Route key={p.label} index={!p.path} path={p.path || undefined} element={<EmptyPage page={p} />} />
+              <Route key={p.label} index={!p.path} path={p.path || undefined} element={p.Page ? <p.Page /> : <EmptyPage page={p} />} />
             ))}
             <Route path={SETTINGS.path} element={<EmptyPage page={SETTINGS} />} />
             <Route path="*" element={<Navigate to="/principal" replace />} />

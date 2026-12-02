@@ -8,9 +8,11 @@
 // the Scores tab already shows. Every link and action of the previous
 // Clarity Overview is kept: Refresh, each due task's link, See scores by
 // subject, and each subject's Tasks link (in "Tasks by subject").
+// Feature A: one optional read, the section adviser's name, only when
+// VITE_STUDENT_ADVISER_ENABLED is '1' (studentAdviser.js).
 // ============================================
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardList, FileText, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
@@ -24,6 +26,7 @@ import { Subjects } from './ClarityOverviewTab';
 import { overviewSummary } from './overviewSummary';
 import { Skeleton, SkeletonGroup } from '../../ui/Skeleton';
 import GettingStartedCard from '../GettingStartedCard';
+import { adviserInitials, fetchSectionAdviser, studentAdviserEnabled } from './studentAdviser';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // A ring can only draw 0-100; any other recorded value shows as the number only.
@@ -90,6 +93,19 @@ const ClarityStudentOverviewTab = () => {
     : null;
   const lrn = settled ? String(graph?.studentRecord?.lrn ?? '').trim() || null : null;
 
+  // Feature A: the adviser of the section the enrolment line names. Loading or
+  // a failed lookup shows nothing (never "not assigned" on a failure).
+  const adviserOn = studentAdviserEnabled();
+  const sectionId = adviserOn && settled ? graph?.enrolments?.[0]?.section_id || null : null;
+  const [adviserState, setAdviserState] = useState(null);
+  useEffect(() => {
+    if (!sectionId) return undefined;
+    let live = true;
+    fetchSectionAdviser(sectionId).then(found => { if (live) setAdviserState(found ? { sectionId, name: found.name } : null); });
+    return () => { live = false; };
+  }, [sectionId]);
+  const adviser = sectionId && adviserState?.sectionId === sectionId ? adviserState : null;
+
   // V2a: the first-time steps, from a task to its score.
   const toTasks = () => navigate('/student-dashboard/tasks');
   const firstSteps = [
@@ -109,6 +125,15 @@ const ClarityStudentOverviewTab = () => {
             <p className="x-sov-who x-sov-id">
               <b>{enrolment}</b>
               {lrn && <span className="x-badge in">LRN {lrn}</span>}
+              {adviser && (adviser.name ? (
+                <span className="x-sov-adv">
+                  <span className="x-sov-adv-av" aria-hidden="true">{adviserInitials(adviser.name)}</span>
+                  <span className="x-sov-adv-l">Adviser</span>{' '}
+                  <span className="x-sov-adv-n">{adviser.name}</span>
+                </span>
+              ) : (
+                <span className="x-sov-adv x-sov-adv-none"><span className="x-sov-adv-l">Adviser</span>{' · Not assigned yet'}</span>
+              ))}
             </p>
           )}
           {loading && <SkeletonGroup as="p" className="x-cs x-sov-who"><Skeleton inline h="0.8em" w={260} /></SkeletonGroup>}

@@ -29,6 +29,8 @@ import { countdownTone, GREEN, INFO, NEUTRAL, RED, YELLOW } from '../badgeTones'
 import { groupStudentViews, isMissing, isOverdue, STUDENT_VIEWS, STUDENT_VIEW_LABELS, studentView, taskRowPills, taskTypeLabel, taskTypeOptions } from '../taskGroups';
 import { Skeleton, SkeletonGroup } from '../../../../components/ui/Skeleton';
 import { normalizeGradeLevel } from '../../../../lib/academicRules';
+import { chosenStyle, useTaskResultMarks, wrongBoxStyle } from './taskResults';
+import { ResultLabel, ResultMarker, YourAnswer } from './TaskResultMarks';
 
 // What each view says when it has nothing in it.
 const EMPTY_VIEW_TEXT = {
@@ -128,6 +130,7 @@ const StudentTasksTab = ({ pdf = false }) => {
   const [items, setItems] = useState([]);
   const [answers, setAnswers] = useState({});
   const [submission, setSubmission] = useState(null);
+  const marks = useTaskResultMarks(submission); // Feature B: null unless flagged on and released
   const [busy, setBusy] = useState(false);
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   // { row, title }: a task that could not be opened, shown inline with Retry
@@ -689,7 +692,7 @@ const StudentTasksTab = ({ pdf = false }) => {
             {paperGroup.items.map((it, index) => (
               <div key={it.id} className="border-b py-4 last:border-b-0" style={{ borderColor: '#e2d9cc' }}>
                 <p id={`question-${it.id}`} className="text-sm font-medium mb-2 [overflow-wrap:anywhere]" style={{ color: '#1f1f1f' }}>
-                  {paperGroup.start + index}. {it.question} <span className="text-xs" style={{ color: '#5b5147' }}>({it.points} pts)</span>
+                  <ResultLabel mark={marks?.get(it.id)} /><ResultMarker mark={marks?.get(it.id)} />{paperGroup.start + index}. {it.question} <span className="text-xs" style={{ color: '#5b5147' }}>({it.points} pts)</span>
                 </p>
                 {it.item_type === 'essay' && essayRuleText({ minSentences: it.essay_min_sentences ?? null, minWords: it.essay_min_words ?? null })
                   && <p className="text-xs mb-2" style={{ color: '#5b5147' }}>
@@ -701,10 +704,10 @@ const StudentTasksTab = ({ pdf = false }) => {
                     fire a write that races the status UPDATE exactly like
                     the bug this flush was built to fix. */}
                 {it.item_type === 'multiple_choice' && <div role="radiogroup" aria-labelledby={`question-${it.id}`}>{(it.options || []).map(opt => (
-                  <label key={opt} className="flex items-center gap-2 text-sm py-1 min-w-0 [overflow-wrap:anywhere]" style={{ color: '#1f1f1f' }}>
+                  <label key={opt} className="flex items-center gap-2 text-sm py-1 min-w-0 [overflow-wrap:anywhere]" style={{ color: '#1f1f1f', ...chosenStyle(marks?.get(it.id), answers[it.id] === opt) }}>
                     <input type="radio" name={it.id} disabled={done || busy} checked={answers[it.id] === opt}
                       onChange={() => saveAnswer(it.id, opt)} style={{ accentColor: '#1908DF', ...FIELD_SELECT }} />
-                    {opt}
+                    {opt}<YourAnswer mark={marks?.get(it.id)} chosen={answers[it.id] === opt} />
                   </label>
                 ))}</div>}
 
@@ -712,10 +715,10 @@ const StudentTasksTab = ({ pdf = false }) => {
                     not retyped — because that is what the teacher's key
                     stores those two options as. */}
                 {it.item_type === 'true_false' && <div role="radiogroup" aria-labelledby={`question-${it.id}`}>{TRUE_FALSE_VALUES.map(opt => (
-                  <label key={opt} className="flex items-center gap-2 text-sm py-1 min-w-0 [overflow-wrap:anywhere]" style={{ color: '#1f1f1f' }}>
+                  <label key={opt} className="flex items-center gap-2 text-sm py-1 min-w-0 [overflow-wrap:anywhere]" style={{ color: '#1f1f1f', ...chosenStyle(marks?.get(it.id), answers[it.id] === opt) }}>
                     <input type="radio" name={it.id} disabled={done || busy} checked={answers[it.id] === opt}
                       onChange={() => saveAnswer(it.id, opt)} style={{ accentColor: '#1908DF', ...FIELD_SELECT }} />
-                    {opt}
+                    {opt}<YourAnswer mark={marks?.get(it.id)} chosen={answers[it.id] === opt} />
                   </label>
                 ))}</div>}
 
@@ -725,7 +728,7 @@ const StudentTasksTab = ({ pdf = false }) => {
                     onBlur={e => saveAnswer(it.id, e.target.value)}
                     className="w-full min-h-11 px-3 rounded-lg text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1908DF]"
                     style={{ backgroundColor: '#ffffff', border: '1px solid #9b948a',
-                             color: '#1f1f1f', ...FIELD_SELECT }} />
+                             color: '#1f1f1f', ...FIELD_SELECT, ...wrongBoxStyle(marks?.get(it.id)) }} />
                 )}
 
                 {it.item_type === 'enumeration' && (

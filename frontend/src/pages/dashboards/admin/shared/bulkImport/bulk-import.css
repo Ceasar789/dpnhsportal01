@@ -1,0 +1,35 @@
+/* Feature C: the admin "Import users" dialog (BulkUserImport.jsx).
+   Scoped bui-* classes only. Colours come from the Clarity tokens when that
+   shell is on, with classic values as the fallback; text keeps the dialog's own
+   colour so it reads in light and dark. The only motion is the browser's own
+   progress bar, stopped in the reduced-motion block at the end. */
+.bui-lead { margin: 0 0 12px; }
+.bui-steps { margin: 0 0 16px; padding-left: 20px; line-height: 1.5; }
+.bui-steps li { margin-bottom: 4px; }
+.bui-template { margin: 0 0 16px; }
+.bui-file { display: block; width: 100%; max-width: 100%; min-height: 44px; font-size: 16px; padding: 8px 0; }
+.bui-note { margin: 0 0 12px; }
+.bui-empty { margin: 12px 0 0; }
+.bui-counts { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; margin: 0 0 12px; padding: 0; font-weight: 600; }
+.bui-status { display: inline-block; padding: 2px 8px; border-radius: 6px; border-left: 4px solid var(--cl-mu, #64748b); font-weight: 600; font-size: 13px; line-height: 1.5; }
+.bui-status-ready, .bui-status-sent { border-left-color: var(--cl-ok, #15803d); background-color: var(--cl-ok-s, transparent); }
+.bui-status-exists { border-left-color: var(--cl-mu, #64748b); }
+.bui-status-fix, .bui-status-failed { border-left-color: var(--cl-er, #b91c1c); background-color: var(--cl-er-s, transparent); }
+.bui-status-notSent { border-left-color: var(--cl-wa, #b45309); background-color: var(--cl-wa-s, transparent); }
+.bui-table-wrap { max-height: 50vh; overflow: auto; margin-top: 12px; border: 1px solid var(--cl-bd, rgba(127, 127, 127, .35)); border-radius: 8px; }
+.bui-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bui-table th, .bui-table td { padding: 8px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--cl-bd, rgba(127, 127, 127, .25)); overflow-wrap: break-word; }
+.bui-table th { font-weight: 600; }
+.bui-name, .bui-email, .bui-reason { display: block; overflow-wrap: anywhere; }
+.bui-email { opacity: .8; font-size: 13px; }
+.bui-reason { margin-top: 4px; font-size: 13px; }
+.bui-progress-box { padding: 8px 0; }
+.bui-progress { display: block; width: 100%; height: 12px; margin: 8px 0; accent-color: var(--cl-ac, #1908DF); }
+.bui-open:focus-visible, .bui-file:focus-visible, .bui-table-wrap:focus-visible { outline: 2px solid var(--cl-ac, #1908DF); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .bui-open { min-height: 44px; }
+  .bui-table th, .bui-table td { padding: 8px 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bui-progress { animation: none; transition: none; }
+}

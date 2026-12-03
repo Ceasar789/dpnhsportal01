@@ -9,6 +9,7 @@ import { Archive, ArchiveRestore, Mail, Pencil, Trash2 } from 'lucide-react';
 import { useAdminContext } from '../AdminContext';
 import { avatarColor, roleBadge, roleLabel } from '../shared/helpers';
 import UserFormDialog from '../shared/UserFormDialog';
+import BulkUserImport from '../shared/bulkImport/BulkUserImport';
 import { inviteChipLabel } from '../shared/userForm';
 import { focusAfterRemoval } from '../../../../lib/focusAfterRemoval';
 import Button from '../../../../components/ui/Button';
@@ -62,6 +63,7 @@ const UsersTab = () => {
                   <option value="offline">Offline</option>
                 </select>
                 <button className="btn btn-primary" onClick={openCreateUser}>+ Create User</button>
+                <BulkUserImport className="btn" />
                 <button className={`archive-toggle ${showArchived ? 'active' : ''}`} type="button" title={showArchived ? 'Show active users' : 'View archive history'} aria-label={showArchived ? 'Show active users' : 'View archive history'} onClick={() => setShowArchived(!showArchived)}>
                   {showArchived ? <ArchiveRestore size={17} /> : <Archive size={17} />}
                 </button>

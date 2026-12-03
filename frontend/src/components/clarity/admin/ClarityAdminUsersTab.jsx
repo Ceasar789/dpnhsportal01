@@ -29,6 +29,7 @@ import { Archive, ArchiveRestore, Plus, Search } from 'lucide-react';
 import { useAdminContext } from '../../../pages/dashboards/admin/AdminContext';
 import { roleLabel } from '../../../pages/dashboards/admin/shared/helpers';
 import UserFormDialog from '../../../pages/dashboards/admin/shared/UserFormDialog';
+import BulkUserImport from '../../../pages/dashboards/admin/shared/bulkImport/BulkUserImport';
 import { inviteChipLabel } from '../../../pages/dashboards/admin/shared/userForm';
 import Avatar from '../../Avatar';
 import { useSignedPhotoUrl } from '../../../hooks/useSignedPhotoUrl';
@@ -174,6 +175,7 @@ const ClarityAdminUsersTab = () => {
             <button type="button" className="x-btn pri" onClick={openCreateUser}>
               <Plus size={16} aria-hidden="true" /> Create user
             </button>
+            <BulkUserImport className="x-btn" icon />
           </div>
         </div>
 

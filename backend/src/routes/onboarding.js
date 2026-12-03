@@ -9,7 +9,7 @@ const ADMIN_ROLES = ['main_admin'];
 // The app has three roles. faculty and registrar were removed: an invite or a
 // pending password setup naming either is refused.
 export const ASSIGNABLE_ROLES = new Set(['student', 'teacher', 'main_admin']);
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // A DepEd LRN: exactly twelve digits. Required when the invited role is student.
 export const LRN_PATTERN = /^\d{12}$/;
 const LRN_REQUIRED = 'A 12-digit LRN is required for a student.';
@@ -143,9 +143,6 @@ export async function inviteUser(req, res, getClient = adminClient) {
   if (role === 'student' && !LRN_PATTERN.test(lrn)) return res.status(400).json({ error: LRN_REQUIRED });
 
   const client = getClient();
-  let userId = null;
-  let profileCreated = false;
-  let studentCreated = false;
   try {
     const { data: existingProfile, error: lookupError } = await client
       .from('profiles').select('id, status').eq('email', email).maybeSingle();
@@ -171,6 +168,26 @@ export async function inviteUser(req, res, getClient = adminClient) {
       if (lrnOwner) return res.status(409).json({ error: LRN_TAKEN });
     }
 
+    const { profile, lrnTaken } = await provisionInvite(client, { name, email, role, department, lrn });
+    if (lrnTaken) return res.status(409).json({ error: LRN_TAKEN });
+
+    res.status(201).json({ user: { ...profile, role, onboarding_status: 'invitation_pending', can_resend_invitation: true, invite_link_state: 'invited', ...(lrn && { lrn }) } });
+  } catch (err) {
+    console.error('[onboarding] invitation failed —', err.message);
+    res.status(502).json({ error: 'The invitation could not be completed. No account was added.' });
+  }
+}
+
+// The invite itself, after the caller's own checks: auth user, intended role,
+// profile, student row, invitation email. Anything that fails is undone, then
+// the error is thrown. Shared by the single invite above and the bulk import
+// (routes/adminBulkImport.js), so both send exactly the same invitation.
+// Returns { profile }, or { lrnTaken: true } when the LRN was taken meanwhile.
+export async function provisionInvite(client, { name, email, role, department, lrn }) {
+  let userId = null;
+  let profileCreated = false;
+  let studentCreated = false;
+  try {
     const redirectTo = setupRedirect();
     const metadata = inviteMetadata({ name, role });
     const { data: generated, error: generateError } = await client.auth.admin.generateLink({
@@ -193,9 +210,9 @@ export async function inviteUser(req, res, getClient = adminClient) {
     if (lrn) {
       const { error: studentError } = await client.from('students').insert({ id: userId, lrn });
       if (studentError?.code === '23505') {
-        // Taken between the check above and this insert: undo and say so.
+        // Taken between the caller's check and this insert: undo and say so.
         await rollbackProvisioning(client, userId, profileCreated);
-        return res.status(409).json({ error: LRN_TAKEN });
+        return { lrnTaken: true };
       }
       if (studentError) throw studentError;
       studentCreated = true;
@@ -205,18 +222,16 @@ export async function inviteUser(req, res, getClient = adminClient) {
       data: metadata, redirectTo,
     });
     if (inviteError) throw inviteError;
-
-    res.status(201).json({ user: { ...profile, role, onboarding_status: 'invitation_pending', can_resend_invitation: true, invite_link_state: 'invited', ...(lrn && { lrn }) } });
+    return { profile };
   } catch (err) {
     if (userId) await rollbackProvisioning(client, userId, profileCreated, studentCreated);
-    console.error('[onboarding] invitation failed —', err.message);
-    res.status(502).json({ error: 'The invitation could not be completed. No account was added.' });
+    throw err;
   }
 }
 adminUsersRouter.post('/invite', inviteLimiter, (req, res) => inviteUser(req, res));
 
 // Supabase's own per-user email limit (Auth > Rate limits) answers 429.
-const isEmailRateLimit = (err) => err?.status === 429 || err?.code === 'over_email_send_rate_limit';
+export const isEmailRateLimit = (err) => err?.status === 429 || err?.code === 'over_email_send_rate_limit';
 
 // P1: a new link for a not-activated account. A link that was never opened
 // is sent again as an invite. Once a link was opened (by the person or by a

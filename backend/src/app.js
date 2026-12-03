@@ -24,6 +24,7 @@ import weeklyWorksheetRoutes from './routes/weeklyWorksheets.js';
 import { createWeeklyJobRouter } from './routes/weeklyJobs.js';
 import { createDayTaskRouter } from './routes/dayTasks.js';
 import { adminUsersRouter, onboardingRouter } from './routes/onboarding.js';
+import { createAdminBulkImportRouter } from './routes/adminBulkImport.js';
 
 // localhost, 127.x, ::1, and the three private IPv4 ranges — on any port.
 const PRIVATE_HOST = /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/;
@@ -121,6 +122,8 @@ export function createApp({ env = process.env, loadDraftRouters = loadWeeklyDraf
   app.use('/api/ai', weeklyWorksheetRoutes);
   app.use('/api/ai/weekly-jobs', createWeeklyJobRouter());
   app.use('/api/ai/day-tasks', createDayTaskRouter());
+  // Feature C: refuses with 404 unless BULK_USER_IMPORT_ENABLED is '1' (read per request).
+  app.use('/api/admin/users/bulk-import', createAdminBulkImportRouter({ env }));
   app.use('/api/admin/users', adminUsersRouter);
   app.use('/api/onboarding', onboardingRouter);
 

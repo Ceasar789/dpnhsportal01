@@ -1117,11 +1117,14 @@ html.theme-clarity .x-tlp > .page-transition > div > header h1, html.theme-clari
 html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px 32px; align-items: start; }
 html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]) > * { margin-top: 0; min-width: 0; }
 html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]) > section[aria-labelledby="saved-plans-heading"] { grid-column: 2; grid-row: 1 / span 2; }
+/* Feature D: the optional "Generate from a topic" card is a third card on the left. */
+html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]):has(> .tlp-topic) > section[aria-labelledby="saved-plans-heading"] { grid-row: 1 / span 3; }
 html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]) > :first-child { text-align: left; }
 html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]) > :first-child > .w-12.h-12 { display: none; }
 @media (max-width: 1099.98px) {
   html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]) { grid-template-columns: minmax(0, 1fr); }
   html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]) > section[aria-labelledby="saved-plans-heading"] { grid-column: auto; grid-row: auto; }
+  html.theme-clarity .x-tlp div:has(> section[aria-labelledby="saved-plans-heading"]):has(> .tlp-topic) > section[aria-labelledby="saved-plans-heading"] { grid-row: auto; }
 }
 
 /* ---------- Sidebar stays put on desktop: only the page scrolls ---------- */

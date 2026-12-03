@@ -13,6 +13,7 @@
 import express from 'express';
 import cors from 'cors';
 import aiRoutes from './routes/ai.js';
+import { createAiTopicLessonPlanRouter } from './routes/aiTopicLessonPlan.js';
 import { createAiLessonPlanSaveRouter } from './routes/aiLessonPlanSave.js';
 import { createManualLessonPlanSaveRouter, manualSaveProductionEnabled } from './routes/manualLessonPlanSave.js';
 import { createWeeklyWorksheetProductionSaveRouter } from './routes/weeklyWorksheetProductionSave.js';
@@ -108,6 +109,8 @@ export function createApp({ env = process.env, loadDraftRouters = loadWeeklyDraf
   app.get('/api/health', health);
 
   app.use('/api/ai', aiRoutes);
+  // Feature D: refuses with 404 unless AI_TOPIC_LESSON_PLAN_ENABLED is '1' (read per request).
+  app.use('/api/ai/lesson-plan-from-topic', createAiTopicLessonPlanRouter({ env }));
   app.use('/api/lesson-plans/ai-save', createAiLessonPlanSaveRouter());
   // P4b: absent (404, as before) unless every production condition holds.
   if (manualSaveProductionEnabled(env)) app.use('/api/lesson-plans/manual', createManualLessonPlanSaveRouter({ env }));

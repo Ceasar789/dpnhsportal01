@@ -1,11 +1,8 @@
 import { useState } from 'react';
-import { buildQuickCreatePayload, eligibleQuickCreateSubjects, validateQuickCreateDraft } from './quickCreateModel';
+import { buildQuickCreatePayload, eligibleQuickCreateSubjects, TEACHING_STRATEGIES as STRATEGIES, validateQuickCreateDraft } from './quickCreateModel';
 import { ConfirmDialog } from '../shared/ui';
 import './QuickCreateForm.css';
 
-const STRATEGIES = ['Collaborative Learning', 'Inquiry-Based Learning', 'Differentiated Instruction',
-  'Problem-Based Learning', 'Project-Based Learning', 'Direct Instruction', 'Discussion-Based Learning',
-  'Demonstration', 'Experiential Learning'];
 const BLOCKED_COPY = 'Lesson Plan creation is pending authorization verification.';
 const emptyQuickCreateDraft = (ownerId, schoolYear) => ({ ownerId, schoolYear, title: '', subjectId: '', gradeLevel: '', durationMinutes: '', strategy: '', strategyChoice: '', customStrategy: '', objectives: '' });
 

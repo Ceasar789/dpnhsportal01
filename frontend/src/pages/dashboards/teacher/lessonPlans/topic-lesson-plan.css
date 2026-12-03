@@ -1,0 +1,12 @@
+/* Feature D: the "Generate from a topic" card (TopicLessonPlanCard.jsx).
+   Scoped tlp-topic-* classes only. Colours come from the Clarity tokens when
+   that shell is on, with the classic values as the fallback. No motion here:
+   the spinner uses motion-reduce:animate-none in the markup. */
+.tlp-topic-pair { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 16px; }
+@media (min-width: 640px) {
+  .tlp-topic-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.tlp-topic-retry { margin: -8px 0 16px; }
+.tlp-topic-submit { background-color: var(--cl-ac, #1908DF); color: var(--cl-ac-t, #ffffff); border: 0; }
+.tlp-topic-submit:disabled { opacity: .5; cursor: not-allowed; }
+.tlp-topic-submit:focus-visible, .tlp-topic-retry:focus-visible { outline: 2px solid var(--cl-ac, #1908DF); outline-offset: 2px; }

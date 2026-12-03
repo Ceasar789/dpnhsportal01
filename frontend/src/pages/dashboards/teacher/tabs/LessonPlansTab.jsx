@@ -54,6 +54,8 @@ import { saveDayTaskDraft } from '../dayTasks/dayTaskSave';
 import '../ilaw/IlawActivePreview.css';
 import DownloadMenu from '../shared/DownloadMenu';
 import PlanViewAside from '../lessonPlans/PlanViewAside';
+import TopicLessonPlanCard from '../lessonPlans/TopicLessonPlanCard';
+import { aiTopicLessonPlanEnabled } from '../lessonPlans/topicLessonPlan';
 import { planViewDate } from '../lessonPlans/planHistory';
 
 // Where the EduScribe API lives. Deployment sets VITE_API_BASE_URL.
@@ -856,6 +858,30 @@ const LessonPlansTab = ({ onGeneratedDraft, onCompletedWeeklyJobDraft, generated
         truncated ? 'error' : 'success'
       );
     }
+  };
+
+  // Feature D: a plan generated from a topic opens in the same AI editor as a
+  // PDF draft, through the same sanitiser, unsaved until the teacher saves it.
+  const openTopicDraft = ({ html, truncated, topic, quota }) => {
+    const safeHtml = sanitizeLessonPlanHtml(html);
+    const template = document.createElement('template');
+    template.innerHTML = safeHtml;
+    filenameValueRef.current = suggestLessonPlanFilename(topic);
+    filenameEditedRef.current = false;
+    filenameOwnerRef.current = userData?.uid ?? null;
+    setDownloadName(filenameValueRef.current);
+    setCurrentPlanMeta({ title: topic, ai_generated: true, file_name: null, file_url: null, file_path: null });
+    setHasEmbeddedLetterhead(Boolean(template.content.querySelector('.ilaw-letterhead')));
+    setHasSchoolName(SCHOOL_NAME.test(template.content.textContent));
+    setIlawOutput(safeHtml);
+    setSavedHtml('');
+    setSavedPlanId(null);
+    setEditorLoadKey(k => k + 1);
+    setView('editor');
+    const count = quota ? ` (${quota.used} of ${quota.limit} today)` : '';
+    showToast(truncated
+      ? 'Lesson plan generated but was cut off near the end. Review and finish it, or try again.'
+      : `ILAW lesson plan generated${count}. Review and edit the draft; it has not been saved.`, truncated ? 'error' : 'success');
   };
 
   const handlePdfUpload = async () => {
@@ -1694,6 +1720,8 @@ const LessonPlansTab = ({ onGeneratedDraft, onCompletedWeeklyJobDraft, generated
                 </>
               )}
             </Card>
+
+            {aiTopicLessonPlanEnabled() && <TopicLessonPlanCard teacherId={userData?.uid} apiBase={API_BASE} onGenerated={openTopicDraft} />}
 
             <Card className="p-4 sm:p-5" style={{ backgroundColor: 'var(--card-bg)', borderColor: 'var(--border)' }}>
               <div className="flex items-start gap-3">

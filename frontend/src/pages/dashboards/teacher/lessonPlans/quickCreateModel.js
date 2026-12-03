@@ -1,5 +1,9 @@
 import { isRetiredGradeLevel } from '../../../../lib/academicRules';
 
+export const TEACHING_STRATEGIES = Object.freeze(['Collaborative Learning', 'Inquiry-Based Learning', 'Differentiated Instruction',
+  'Problem-Based Learning', 'Project-Based Learning', 'Direct Instruction', 'Discussion-Based Learning',
+  'Demonstration', 'Experiential Learning']);
+
 // These helpers describe a proposed payload only. No production save uses them.
 export function eligibleQuickCreateSubjects(rows) {
   const grouped = new Map();

@@ -360,19 +360,23 @@ export const useWorksheetAssessment = (showToast, { distributionEnabled = truste
       console.warn('Worksheet answers fetch failed —', error.message);
       return null;
     }
-    // The server scorer's provisional marks (Auto with an essay). Teacher-only by
-    // RLS. A failed read leaves none, so the review works exactly as before.
+    // The server scorer's provisional marks (Auto with an essay) and the teacher's
+    // saved, unreleased marks (accepted). Teacher-only by RLS. A failed read leaves
+    // none, so the review works exactly as before.
     let provisional = {};
+    let accepted = {};
     try {
       const { data: rows, error: provisionalError } = await withRetry(
         () => supabase.from('worksheet_provisional_marks')
-          .select('item_id, points, is_correct').eq('submission_id', submissionId),
+          .select('item_id, points, is_correct, accepted').eq('submission_id', submissionId),
         { label: 'Worksheet provisional marks fetch' }
       );
       if (provisionalError) console.warn('Worksheet provisional marks fetch failed —', provisionalError.message);
       else {
-        provisional = Object.fromEntries((rows || []).filter(row => row.points !== null && row.points !== undefined)
+        const usable = (rows || []).filter(row => row.points !== null && row.points !== undefined);
+        provisional = Object.fromEntries(usable.filter(row => row.accepted !== true)
           .map(row => [row.item_id, { points: Number(row.points), isCorrect: row.is_correct ?? null }]));
+        accepted = Object.fromEntries(usable.filter(row => row.accepted === true).map(row => [row.item_id, Number(row.points)]));
       }
     } catch {
       console.warn('Worksheet provisional marks fetch failed');
@@ -380,11 +384,15 @@ export const useWorksheetAssessment = (showToast, { distributionEnabled = truste
     return {
       provisional,
       answers: Object.fromEntries((data || []).map(a => [a.item_id, a.answer])),
-      prior: Object.fromEntries(
-        (data || [])
-          .filter(a => a.points_earned !== null && a.points_earned !== undefined)
-          .map(a => [a.item_id, Number(a.points_earned)])
-      ),
+      // Released marks win over a saved-but-unreleased one for the same item.
+      prior: {
+        ...accepted,
+        ...Object.fromEntries(
+          (data || [])
+            .filter(a => a.points_earned !== null && a.points_earned !== undefined)
+            .map(a => [a.item_id, Number(a.points_earned)])
+        ),
+      },
     };
   }, []);
 
@@ -420,13 +428,16 @@ export const useWorksheetAssessment = (showToast, { distributionEnabled = truste
   // all item marks with the released submission in one transaction.
   // Returns true or false. Release all passes { quiet: true, onFailure } so it can
   // show one summary instead of a toast per student; the friendly reason goes to onFailure.
-  // Saves marks as real (teacher) marks without releasing: one upsert for all rows.
+  // Saves the teacher's marks without releasing: one upsert for all rows, into
+  // worksheet_provisional_marks, which students cannot read. worksheet_answers gets
+  // marks only from the release function, together with released = true. The
+  // database marks these rows accepted (the teacher wrote them), so loadAnswers
+  // returns them as saved marks, not pending ones.
   const saveMarks = async (submissionId, perItem) => {
     const failed = 'Could not save the marks. Check your connection and try again.';
     try {
-      const { error } = await supabase.from('worksheet_answers').upsert(perItem.map(row => ({
-        submission_id: submissionId, item_id: row.item_id, points_earned: row.pointsEarned, is_correct: row.isCorrect,
-        updated_at: new Date().toISOString(),
+      const { error } = await supabase.from('worksheet_provisional_marks').upsert(perItem.map(row => ({
+        submission_id: submissionId, item_id: row.item_id, points: row.pointsEarned, is_correct: row.isCorrect,
       })), { onConflict: 'submission_id,item_id' });
       if (error) { showToast(failed, 'error'); return false; }
       showToast('Provisional marks saved');

@@ -72,18 +72,17 @@ describe('saveMarks', () => {
     expect(await saveMarks('s1', [{ item_id: 'i1', pointsEarned: 2, isCorrect: true }, { item_id: 'i2', pointsEarned: 0, isCorrect: false }])).toBe(true);
     const upserts = db.calls.filter(call => call.op === 'upsert');
     expect(upserts).toHaveLength(1);
-    expect(upserts[0].table).toBe('worksheet_answers');
+    expect(upserts[0].table).toBe('worksheet_provisional_marks');
     expect(upserts[0].options).toEqual({ onConflict: 'submission_id,item_id' });
-    const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
     expect(upserts[0].rows).toEqual([
-      { submission_id: 's1', item_id: 'i1', points_earned: 2, is_correct: true, updated_at: expect.stringMatching(ISO) },
-      { submission_id: 's1', item_id: 'i2', points_earned: 0, is_correct: false, updated_at: expect.stringMatching(ISO) },
+      { submission_id: 's1', item_id: 'i1', points: 2, is_correct: true },
+      { submission_id: 's1', item_id: 'i2', points: 0, is_correct: false },
     ]);
     expect(toast).toHaveBeenCalledWith('Provisional marks saved');
   });
 
   it('a failed save returns false with an error toast', async () => {
-    db.upsertError = { message: 'denied' };
+    db.provisional = 'error';
     const { saveMarks } = await mount();
     expect(await saveMarks('s1', [{ item_id: 'i1', pointsEarned: 2, isCorrect: true }])).toBe(false);
     expect(toast).toHaveBeenCalledWith('Could not save the marks. Check your connection and try again.', 'error');

@@ -6,7 +6,9 @@
 // 5 generations per teacher per day, counted in the database
 // (eduscribe_ai_topic_quota_reserve_v1, called with the teacher's own JWT);
 // a failed or timed-out generation is handed back with the service-role-only
-// eduscribe_ai_topic_quota_release_v1, so it does not use the quota.
+// eduscribe_ai_topic_quota_release_v1, so it does not use the quota. An AI
+// refusal of an unsafe topic does use it; the topic filter (shared/topicSafety.js)
+// rejects before the quota is touched.
 // Every response body is { code, error } with a sentence written here.
 // ============================================
 
@@ -14,6 +16,7 @@ import { Router } from 'express';
 import { createClient } from '@supabase/supabase-js';
 import { adminClient, requireAuth } from '../middleware/requireAuth.js';
 import { buildTopicPrompt, generateTopicLessonPlanHtml, validateTopicRequest } from '../lib/topicLessonPlan.js';
+import { TOPIC_NOT_ALLOWED } from '../../../shared/topicSafety.js';
 
 export const topicPlanEnabled = env => env?.AI_TOPIC_LESSON_PLAN_ENABLED === '1';
 
@@ -21,6 +24,7 @@ const NOT_USED = 'Your daily limit was not used.';
 const SAFE = Object.freeze({
   topic_plan_disabled: [404, 'Generating a lesson plan from a topic is not available.'],
   invalid_request: [400, 'Check the lesson details and try again.'],
+  topic_not_allowed: [422, TOPIC_NOT_ALLOWED],
   not_assigned: [403, 'Choose a subject and grade from your teaching load.'],
   not_teacher: [403, 'Only teachers can generate lesson plans from a topic.'],
   quota_exceeded: [429, 'You have reached today\'s limit of 5 lesson plans from a topic. You can generate more tomorrow.'],
@@ -87,7 +91,9 @@ export function createAiTopicLessonPlanRouter({ env = process.env, auth = requir
     const teacherId = req.user?.id;
     if (req.user?.role !== 'teacher' || !teacherId) return send(res, 'not_teacher');
     const checked = validateTopicRequest(req.body);
-    if (!checked.ok) return send(res, 'invalid_request', { fields: checked.fields });
+    // The filter answers before the quota is reserved, so a blocked topic uses none of it.
+    if (!checked.ok) return send(res, Object.values(checked.fields).includes('not_allowed')
+      ? 'topic_not_allowed' : 'invalid_request', { fields: checked.fields });
     const input = checked.value;
 
     let assignment;
@@ -119,6 +125,11 @@ export function createAiTopicLessonPlanRouter({ env = process.env, auth = requir
       return res.json({ html, truncated: Boolean(truncated),
         quota: { used: reservation.used, limit: reservation.limit } });
     } catch (err) {
+      // An AI refusal keeps the reservation: the generation was used.
+      if (err?.code === 'refused') {
+        log.error(`[ai-topic] generation refused teacher=${teacherId}`);
+        return send(res, 'topic_not_allowed');
+      }
       const code = upstreamCode(err?.code);
       log.error(`[ai-topic] generation failed teacher=${teacherId} after ${((Date.now() - started) / 1000).toFixed(1)}s`
         + ` code=${err?.code ?? 'unknown'} status=${err?.upstreamStatus ?? '-'}`);

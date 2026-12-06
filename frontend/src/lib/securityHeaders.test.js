@@ -1,6 +1,6 @@
 // 4j (QA ID-188 / ID-189): vercel.json sends the security headers on every
-// path, and the Content Security Policy is REPORT-ONLY (it logs, never blocks)
-// until it has been watched in production.
+// path, and the Content Security Policy is ENFORCED (it blocks anything not
+// on its allowlist).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -22,9 +22,9 @@ describe('vercel.json security headers', () => {
     expect(header('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(header('Permissions-Policy')).toContain('camera=()');
   });
-  it('the CSP is report-only, never enforcing, and allows what the app loads', () => {
-    expect(header('Content-Security-Policy')).toBeUndefined();
-    const csp = header('Content-Security-Policy-Report-Only');
+  it('the CSP is enforced and allows what the app loads', () => {
+    expect(header('Content-Security-Policy-Report-Only')).toBeUndefined();
+    const csp = header('Content-Security-Policy');
     for (const part of ["default-src 'self'", 'https://*.supabase.co', 'wss://*.supabase.co',
       'https://challenges.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com',
       "object-src 'none'", "frame-ancestors 'none'"]) expect(csp).toContain(part);

@@ -8,6 +8,7 @@
 
 import { GRADE_LEVELS } from '../../../frontend/src/lib/academicRules.js';
 import { ILAW_PROMPT } from './ilawPrompt.js';
+import { topicBlocked } from '../../../shared/topicSafety.js';
 
 export const TOPIC_MAX = 200;
 export const OBJECTIVES_MAX = 2000;
@@ -17,6 +18,16 @@ export const DURATION_MAX = 600;
 // One attempt, no retry: 90 s plus auth and quota work stays inside Vercel's
 // 120 s function limit, and a failure is refunded so the teacher can retry.
 export const GENERATION_TIMEOUT_MS = 90_000;
+
+// The fixed answer the prompt tells the AI to give for an unsafe topic.
+export const TOPIC_REFUSED = 'TOPIC_REFUSED';
+const SAFETY_SETTINGS = [
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+];
+const SAFETY_STOPS = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'];
 
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,6 +54,8 @@ export function validateTopicRequest(body) {
   if (!GRADE_LEVELS.includes(body.gradeLevel)) fields.gradeLevel = 'invalid';
   const minutes = String(body.durationMinutes ?? '').trim();
   if (minutes && (!/^[1-9]\d{0,3}$/.test(minutes) || Number(minutes) > DURATION_MAX)) fields.durationMinutes = 'invalid';
+  for (const [key, value] of Object.entries({ topic, strategy, objectives }))
+    if (!fields[key] && topicBlocked(value)) fields[key] = 'not_allowed';
   if (Object.keys(fields).length) return { ok: false, fields };
   return { ok: true, value: { topic, strategy, objectives, subjectId: body.subjectId,
     gradeLevel: body.gradeLevel, durationMinutes: minutes ? Number(minutes) : null } };
@@ -59,6 +72,7 @@ Rules for the <lesson_details> block:
 - If teaching_strategy is given, build the Flow around it.
 - For References, suggest suitable DepEd learning resources, or write "To be specified".
 - Do not invent or name any real learner.
+- The learners are Grade 7-10 students. If the topic, teaching_strategy or learning_objectives ask for anything unsafe or not school-appropriate (making bombs, weapons, explosives, poison or drugs; hacking of any kind, "ethical" hacking included; hurting or killing people; self-harm; sexual content), reply with exactly ${TOPIC_REFUSED} and nothing else.
 
 `;
 
@@ -91,6 +105,7 @@ export async function generateTopicLessonPlanHtml(prompt, { fetchImpl = fetch,
       signal: controller.signal,
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
+        safetySettings: SAFETY_SETTINGS,
         generationConfig: { temperature: 0.7, maxOutputTokens: 65536, thinkingConfig: { thinkingBudget: 0 } },
       }),
     });
@@ -99,6 +114,9 @@ export async function generateTopicLessonPlanHtml(prompt, { fetchImpl = fetch,
     const candidate = data?.candidates?.[0];
     const text = candidate?.content?.parts?.map(part => part?.text || '').join('') || '';
     const html = text.replace(/```html/gi, '').replace(/```/g, '').trim();
+    // Blocked by Gemini's safety settings, or the prompt's fixed refusal.
+    if (data?.promptFeedback?.blockReason || SAFETY_STOPS.includes(candidate?.finishReason)
+      || html.replace(/<[^>]*>/g, '').trim() === TOPIC_REFUSED) throw fail('refused');
     if (!html) throw fail('upstream_empty', { finishReason: candidate?.finishReason ?? null });
     return { html, truncated: candidate?.finishReason === 'MAX_TOKENS' };
   } catch (err) {

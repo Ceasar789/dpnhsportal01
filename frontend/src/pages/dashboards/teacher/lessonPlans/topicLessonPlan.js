@@ -2,6 +2,7 @@
 // The server re-checks every rule; these only give the teacher early answers.
 import { friendlyError } from '../../../../lib/friendlyError';
 import { validateQuickCreateDraft } from './quickCreateModel';
+import { TOPIC_NOT_ALLOWED, topicBlocked } from '../../../../../../shared/topicSafety.js';
 
 /** OFF unless VITE_AI_TOPIC_LESSON_PLAN_ENABLED is exactly '1' (read at call time). */
 export const aiTopicLessonPlanEnabled = (env = import.meta.env) => env?.VITE_AI_TOPIC_LESSON_PLAN_ENABLED === '1';
@@ -25,6 +26,8 @@ export function validateTopicDraft(draft, context) {
   if (topicStrategy(draft).length > TOPIC_LIMITS.strategy) errors.strategy = `Keep the strategy under ${TOPIC_LIMITS.strategy} characters.`;
   if (draft.objectives.trim().length > TOPIC_LIMITS.objectives)
     errors.objectives = `Keep the objectives under ${TOPIC_LIMITS.objectives} characters.`;
+  for (const [key, value] of Object.entries({ topic: draft.topic, strategy: topicStrategy(draft), objectives: draft.objectives }))
+    if (!errors[key] && topicBlocked(value)) errors[key] = TOPIC_NOT_ALLOWED;
   return errors;
 }
 
@@ -43,6 +46,7 @@ const TOPIC_MESSAGES = Object.freeze({
   generation_timeout: 'The AI took too long to answer. Try again.',
   generation_failed: 'The AI could not write this lesson plan. Try again in a moment.',
   invalid_request: 'Check the lesson details and try again.',
+  topic_not_allowed: TOPIC_NOT_ALLOWED,
   timeout: 'The AI took too long to answer. Try again.',
   network: "We couldn't reach EduScribe. Check your connection, then try again.",
 });

@@ -91,7 +91,7 @@ export function describeJsdomImportFailure(error, {
 
 const fail = code => ({ ok: false, code, durable: false });
 const dbCodes = new Set(['not_authenticated', 'inactive_teacher', 'idempotency_conflict',
-  'invalid_document', 'payload_too_large']);
+  'invalid_document', 'payload_too_large', 'assignment_denied']);
 const uuid = value => typeof value === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 
@@ -119,8 +119,12 @@ export function createAiLessonPlanSave({ invokeRpc, diagnose = () => {} } = {}) 
       try {
         requireThat(typeof credential === 'string' && credential, 'not_authenticated');
         requireThat(raw && typeof raw === 'object' && !Array.isArray(raw), 'invalid_document');
-        const { requestId, title, html } = raw;
+        const { requestId, title, html, subjectId, gradeLevel } = raw;
         requireThat(identity(requestId), 'invalid_document');
+        const hasAssignment = subjectId !== undefined || gradeLevel !== undefined;
+        requireThat(!hasAssignment || (uuid(subjectId) && typeof gradeLevel === 'string' &&
+          gradeLevel.length > 0 && gradeLevel.length <= 50 && gradeLevel.trim() === gradeLevel),
+        'invalid_document');
         stage = 'title_validation';
         const checked = validateLessonPlanTitle(title);
         requireThat(typeof title === 'string' && !checked.error, 'invalid_document');
@@ -128,9 +132,11 @@ export function createAiLessonPlanSave({ invokeRpc, diagnose = () => {} } = {}) 
         const safeHtml = await sanitizeAiLessonPlanHtml(html, operation => { stage = operation; });
         stage = 'rpc_request';
         report('rpc_request', 'attempted');
-        const { data, error } = await invokeRpc('eduscribe_ai_html_save_v1', {
-          p_request_id: requestId, p_title: checked.title, p_html: safeHtml,
-        }, credential);
+        const rpcName = hasAssignment
+          ? 'eduscribe_ai_html_save_with_assignment_v1' : 'eduscribe_ai_html_save_v1';
+        const rpcArgs = { p_request_id: requestId, p_title: checked.title, p_html: safeHtml,
+          ...(hasAssignment ? { p_subject_id: subjectId, p_grade_level: gradeLevel } : {}) };
+        const { data, error } = await invokeRpc(rpcName, rpcArgs, credential);
         if (error) {
           report('rpc_rejection', dbCodes.has(error.message) ? error.message : 'unexpected', error.code);
           return fail(dbCodes.has(error.message) ? error.message : 'persistence_failed');
@@ -144,6 +150,8 @@ export function createAiLessonPlanSave({ invokeRpc, diagnose = () => {} } = {}) 
           (data.record.academic_year === null || /^\d{4}-\d{4}$/.test(data.record.academic_year)) &&
           data.record.ai_generated === true && data.record.status === 'draft' &&
           data.record.title === checked.title && data.record.objectives === safeHtml &&
+          (!hasAssignment || (data.record.subject_id === subjectId &&
+            data.record.grade_level === gradeLevel)) &&
           data.record.file_url === null && data.record.file_name === null && data.record.file_path === null;
         if (!validReceipt) report('receipt_validation', 'invalid');
         requireThat(validReceipt, 'persistence_failed');

@@ -10,6 +10,8 @@ import { MemoryRouter } from 'react-router-dom';
 const h = vi.hoisted(() => ({
   navigate: vi.fn(),
   getSession: vi.fn(),
+  getUser: vi.fn(),
+  from: vi.fn(),
   reauthenticate: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
@@ -24,11 +26,12 @@ vi.mock('@supabase/supabase-js', () => ({ createClient: h.createClient }));
 vi.mock('../../config/supabase', () => ({
   supabase: { auth: {
     getSession: h.getSession,
+    getUser: h.getUser,
     reauthenticate: h.reauthenticate,
     updateUser: h.updateUser,
     signOut: h.signOut,
     onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
-  } },
+  }, from: h.from },
 }));
 
 const ChangePassword = (await import('./ChangePassword')).default;
@@ -41,6 +44,10 @@ const NEW = 'NewPassword2@y';
 
 beforeEach(() => {
   h.getSession.mockResolvedValue({ data: { session: { access_token: 'a', user: { email: 'teacher@school.test' } } } });
+  h.getUser.mockResolvedValue({ data: { user: { id: 'auth-user-id', email: 'teacher@school.test' } }, error: null });
+  h.from.mockReturnValue({ select: () => ({ eq: () => ({
+    maybeSingle: async () => ({ data: { id: 'auth-user-id' }, error: null }),
+  }) }) });
   h.reauthenticate.mockResolvedValue({ data: {}, error: null });
   h.updateUser.mockResolvedValue({ data: { user: {} }, error: null });
   h.signOut.mockResolvedValue({ error: null });
@@ -51,6 +58,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs(); delete window.turnstile; });
 
 const page = () => render(<MemoryRouter><ChangePassword /></MemoryRouter>);
+const resetPage = () => {
+  h.getSession.mockResolvedValue({ data: { session: {
+    access_token: 'recovery', user: { id: 'auth-user-id', email: 'teacher@school.test' },
+  } } });
+  return render(<MemoryRouter initialEntries={[{
+    pathname: '/reset-password', state: { passwordRecovery: true },
+  }]}><ResetPassword /></MemoryRouter>);
+};
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const fillDetails = (current = CURRENT, next = NEW, confirm = next) => {
   type('CURRENT PASSWORD', current);
@@ -240,8 +255,7 @@ describe('P2 lib/passwordSecurity guards', () => {
 
 describe('P2 Reset Password', () => {
   it('after a successful reset every other session is signed out', async () => {
-    h.getSession.mockResolvedValue({ data: { session: { access_token: 'recovery' } } });
-    render(<MemoryRouter><ResetPassword /></MemoryRouter>);
+    resetPage();
     await screen.findByLabelText('NEW PASSWORD');
     type('NEW PASSWORD', NEW);
     type('CONFIRM PASSWORD', NEW);
@@ -252,9 +266,8 @@ describe('P2 Reset Password', () => {
   });
 
   it('a failed reset signs nobody out', async () => {
-    h.getSession.mockResolvedValue({ data: { session: { access_token: 'recovery' } } });
     h.updateUser.mockResolvedValue({ data: { user: null }, error: { code: 'weak_password', status: 422 } });
-    render(<MemoryRouter><ResetPassword /></MemoryRouter>);
+    resetPage();
     await screen.findByLabelText('NEW PASSWORD');
     type('NEW PASSWORD', NEW);
     type('CONFIRM PASSWORD', NEW);

@@ -11,7 +11,7 @@ const diagnosticStages = new Set(['route_gate', 'auth_guard', 'role_guard', 'tra
 const diagnosticCategories = new Set(['blocked', 'unauthenticated', 'forbidden',
   'verification_unavailable', 'exception', 'attempted', 'invalid', 'unexpected',
   'not_authenticated', 'inactive_teacher', 'idempotency_conflict',
-  'invalid_document', 'payload_too_large', 'persistence_failed']);
+  'invalid_document', 'payload_too_large', 'assignment_denied', 'persistence_failed']);
 const importErrorCodes = new Set(['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND', 'ENOENT', 'EACCES',
   'ERR_PACKAGE_PATH_NOT_EXPORTED', 'ERR_INVALID_PACKAGE_CONFIG', 'ERR_REQUIRE_ESM']);
 const importErrorNames = new Set(['Error', 'TypeError', 'SyntaxError', 'ReferenceError', 'AggregateError']);
@@ -60,10 +60,11 @@ export function aiSaveProductionEnabled(env = process.env) {
 
 const statusFor = code => ({ not_authenticated: 401, inactive_teacher: 403,
   invalid_document: 422, payload_too_large: 413,
-  idempotency_conflict: 409, integration_blocked: 503 })[code] || 503;
+  assignment_denied: 403, idempotency_conflict: 409, integration_blocked: 503 })[code] || 503;
 const messageFor = code => ({ invalid_document: 'Review the lesson plan title and content before saving.',
   payload_too_large: 'The lesson plan is too large to save.',
   idempotency_conflict: 'The draft changed after a save attempt. Review it before retrying.',
+  assignment_denied: 'Your teaching assignment changed. Refresh your assignments and try again.',
   inactive_teacher: 'This account cannot save lesson plans.' })[code]
   || 'Permanent Save is unavailable. Your draft remains open.';
 const credential = req => (req.get('authorization') || '').slice('Bearer '.length).trim();
@@ -92,7 +93,9 @@ export function createAiLessonPlanSaveRouter({ env = process.env, auth = require
             approvedProductionProjectRef: aiSaveProductionEnabled(env)
               ? env.AI_LESSON_PLAN_SAVE_PRODUCTION_PROJECT_REF : undefined });
         } catch (error) {
-          if (args[0] === 'eduscribe_ai_html_save_v1') logAiLessonSaveDiagnostic('transport_config', 'blocked');
+          if (args[0] === 'eduscribe_ai_html_save_v1' ||
+              args[0] === 'eduscribe_ai_html_save_with_assignment_v1')
+            logAiLessonSaveDiagnostic('transport_config', 'blocked');
           throw error;
         }
       }

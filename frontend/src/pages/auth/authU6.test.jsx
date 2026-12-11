@@ -7,6 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   navigate: vi.fn(), updatePassword: vi.fn(), updateUser: vi.fn(), backendRequest: vi.fn(), signOut: vi.fn(),
+  getUser: vi.fn(async () => ({ data: { user: { id: 'auth-user-id' } }, error: null })),
+  from: vi.fn(() => ({ select: () => ({ eq: () => ({
+    maybeSingle: async () => ({ data: { id: 'auth-user-id' }, error: null }),
+  }) }) })),
 }));
 vi.mock('react-router-dom', async (importOriginal) => ({ ...(await importOriginal()), useNavigate: () => h.navigate }));
 vi.mock('../../context/AuthContext', () => ({
@@ -15,15 +19,25 @@ vi.mock('../../context/AuthContext', () => ({
 vi.mock('../../lib/backendApi', () => ({ backendRequest: h.backendRequest }));
 vi.mock('../../config/supabase', () => ({
   supabase: { auth: {
-    getSession: vi.fn(async () => ({ data: { session: { access_token: 'recovery' } } })),
+    getSession: vi.fn(async () => ({ data: { session: {
+      access_token: 'recovery', user: { id: 'auth-user-id' },
+    } } })),
+    getUser: h.getUser,
     onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     signOut: h.signOut, updateUser: h.updateUser,
-  } },
+  }, from: h.from },
 }));
 vi.mock('../../components/FlippingLogo', () => ({ default: () => <div aria-hidden="true" /> }));
 
 const ChangePassword = (await import('./ChangePassword')).default;
 const ResetPassword = (await import('./ResetPassword')).default;
+const renderRecoveryReset = () => render(
+  <MemoryRouter initialEntries={[{
+    pathname: '/reset-password', state: { passwordRecovery: true },
+  }]}>
+    <ResetPassword />
+  </MemoryRouter>,
+);
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const checklist = () => screen.getByRole('list', { name: 'Password rules' });
@@ -33,7 +47,7 @@ const RULE_TEXT = ['At least 12 characters', 'One uppercase letter (A-Z)', 'One 
 // P2: Change Password also asks for the current password (filled here) and its submit is "Send code".
 describe.each([
   ['Change Password', async () => { render(<MemoryRouter><ChangePassword /></MemoryRouter>); fireEvent.change(screen.getByLabelText('CURRENT PASSWORD'), { target: { value: 'OldPassword1!' } }); }, 'CONFIRM NEW PASSWORD', 'Send code'],
-  ['Reset Password', async () => { render(<MemoryRouter><ResetPassword /></MemoryRouter>); await screen.findByLabelText('NEW PASSWORD'); }, 'CONFIRM PASSWORD', 'Update Password'],
+  ['Reset Password', async () => { renderRecoveryReset(); await screen.findByLabelText('NEW PASSWORD'); }, 'CONFIRM PASSWORD', 'Update Password'],
 ])('U6 %s', (_name, open, CONFIRM, SUBMIT) => {
   it('the new password has the live checklist of the real rules, described by the field', async () => {
     await open();
@@ -92,7 +106,7 @@ describe('U6 Reset Password: friendly errors only', () => {
 
   it('a Supabase auth error shows the app sentence for its code, not its own text', async () => {
     h.updateUser.mockResolvedValue({ error: new AuthApiError('New password should be different from the old password. (raw)', 'same_password') });
-    render(<MemoryRouter><ResetPassword /></MemoryRouter>);
+    renderRecoveryReset();
     await submit();
     expect((await screen.findByRole('alert')).textContent).toBe("Choose a password you haven't used here before.");
     expect(document.body.textContent).not.toContain('(raw)');
@@ -100,7 +114,7 @@ describe('U6 Reset Password: friendly errors only', () => {
 
   it('an unknown auth error shows the existing fallback sentence', async () => {
     h.updateUser.mockResolvedValue({ error: new AuthApiError('pq: relation auth.users ... (raw)', 'unexpected_failure') });
-    render(<MemoryRouter><ResetPassword /></MemoryRouter>);
+    renderRecoveryReset();
     await submit();
     expect((await screen.findByRole('alert')).textContent).toBe('Failed to update password. Please try again.');
   });

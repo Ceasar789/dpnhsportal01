@@ -10,6 +10,7 @@ import {
 } from '../lib/loginAttemptLimit';
 import { isActiveAccount, normalizeAccountStatus } from '../lib/accountStatus';
 import { AUTHORIZED_LOGIN_MESSAGES, principalEnabled } from '../lib/principalFlag';
+import { requestPasswordReset } from '../lib/passwordReset';
 
 const AuthContext = createContext(null);
 
@@ -485,22 +486,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const sendPasswordReset = async (email, { captchaToken } = {}) => {
-    // Follows whatever origin the app is served from, rather than a
-    // hardcoded domain. The previous value was a Vercel URL that died the
-    // moment the project was renamed, and that failure is invisible from
-    // here: the email still sends, and the link inside it 404s on someone
-    // else's screen days later. It also meant a reset requested from
-    // localhost sent the developer to production.
-    //
-    // Supabase only honours a redirect it already trusts, so the deployed
-    // origin must be listed under Authentication -> URL Configuration ->
-    // Redirect URLs. Unlisted, it silently falls back to the Site URL.
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/reset-password`,
-      ...(captchaToken ? { captchaToken } : {}),
-    });
-
-    if (resetError) throw resetError;
+    return requestPasswordReset(email, { captchaToken });
   };
 
   const updatePassword = async (password) => {

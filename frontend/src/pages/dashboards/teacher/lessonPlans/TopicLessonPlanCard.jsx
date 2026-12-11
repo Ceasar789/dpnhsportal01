@@ -16,7 +16,7 @@ import './topic-lesson-plan.css';
 const validYear = value => typeof value === 'string' && /^\d{4}-\d{4}$/.test(value)
   && Number(value.slice(5)) === Number(value.slice(0, 4)) + 1;
 
-export default function TopicLessonPlanCard({ teacherId, apiBase, onGenerated, fetchImpl }) {
+export default function TopicLessonPlanCard({ teacherId, apiBase, onGenerated, onGeneratedAssignment, fetchImpl }) {
   const [year, setYear] = useState({ status: 'loading', value: null });
   const [yearAttempt, setYearAttempt] = useState(0);
   const [draft, setDraft] = useState(emptyTopicDraft);
@@ -78,6 +78,7 @@ export default function TopicLessonPlanCard({ teacherId, apiBase, onGenerated, f
         { token: session.access_token, signal: controller.signal, ...(fetchImpl ? { fetchImpl } : {}) });
       if (attemptRef.current !== attempt) return;
       setDraft(emptyTopicDraft());
+      onGeneratedAssignment?.({ subjectId: current.subjectId, gradeLevel: current.gradeLevel });
       onGenerated({ ...result, topic: current.topic.trim() });
     } catch (error) {
       if (attemptRef.current !== attempt || attempt.cancelled) return;

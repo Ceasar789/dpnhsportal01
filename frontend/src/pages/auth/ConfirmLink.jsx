@@ -42,7 +42,11 @@ export default function ConfirmLink() {
         return;
       }
       rememberUsedLink(link.tokenHash);
-      navigate(isNotActivated(undefined, data?.user) ? '/setup-password' : '/reset-password', { replace: true });
+      const setupPassword = isNotActivated(undefined, data?.user);
+      navigate(setupPassword ? '/setup-password' : '/reset-password', {
+        replace: true,
+        ...(!setupPassword && link.type === 'recovery' ? { state: { passwordRecovery: true } } : {}),
+      });
     } catch (error) {
       setFailure(friendlyError(error));
     } finally {

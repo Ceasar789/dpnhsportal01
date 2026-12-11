@@ -16,6 +16,20 @@ import LinkProblem from './LinkProblem';
 import { linkErrorCode, linkProblemKind } from '../../lib/authLinks';
 import { signOutOtherSessions } from '../../lib/passwordSecurity';
 
+const INVALID_RESET_LINK = 'This password reset link is invalid or expired. Please request a new one.';
+
+async function verifyRecoverySession(session) {
+  const sessionUserId = session?.user?.id;
+  if (!sessionUserId) return false;
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError) throw userError;
+  if (user?.id !== sessionUserId) return false;
+  const { data: profile, error: profileError } = await supabase
+    .from('profiles').select('id').eq('id', user.id).maybeSingle();
+  if (profileError) throw profileError;
+  return profile?.id === user.id;
+}
+
 const ResetPassword = ({ invitation = false }) => {
   const navigate = useNavigate();
   // P1: an old-format invitation link that failed lands here with
@@ -30,6 +44,7 @@ const ResetPassword = ({ invitation = false }) => {
   const [isSuccess, setIsSuccess]             = useState(false);
   const [validSession, setValidSession]       = useState(false);
   const [checking, setChecking]               = useState(true);
+  const recoveryState = location.state?.passwordRecovery === true;
   const strengthScore = [
     password.length >= 12,
     /[a-z]/.test(password),
@@ -44,35 +59,66 @@ const ResetPassword = ({ invitation = false }) => {
   // ============================================
   useEffect(() => {
     let timeoutId;
+    let recoveryVerifyTimer;
+    let active = true;
+    let recoveryEventSeen = false;
+    const verify = async session => {
+      if (invitation) {
+        if (active) {
+          setValidSession(Boolean(session));
+          setChecking(false);
+        }
+        return;
+      }
+      if (!session || (!recoveryState && !recoveryEventSeen)) {
+        if (active) {
+          setValidSession(false);
+          setChecking(false);
+        }
+        return;
+      }
+      try {
+        const valid = await verifyRecoverySession(session);
+        if (active) setValidSession(valid);
+      } catch {
+        if (active) setValidSession(false);
+      } finally {
+        if (active) setChecking(false);
+      }
+    };
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY' && session) {
-        setValidSession(true);
-        setChecking(false);
+        recoveryEventSeen = true;
         clearTimeout(timeoutId);
+        clearTimeout(recoveryVerifyTimer);
+        recoveryVerifyTimer = setTimeout(() => {
+          if (active) void verify(session);
+        }, 0);
       }
     });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
-        setValidSession(true);
-        setChecking(false);
         clearTimeout(timeoutId);
+        void verify(session);
       } else {
         timeoutId = setTimeout(() => {
-          setChecking(false);
+          if (active) setChecking(false);
         }, linkError ? 0 : 1500);
       }
     }).catch(() => {
       timeoutId = setTimeout(() => {
-        setChecking(false);
+        if (active) setChecking(false);
       }, 1500);
     });
 
     return () => {
+      active = false;
       subscription.unsubscribe();
       clearTimeout(timeoutId);
+      clearTimeout(recoveryVerifyTimer);
     };
-  }, [linkError]);
+  }, [invitation, linkError, recoveryState]);
 
   // ============================================
   // HANDLE SUBMIT
@@ -82,6 +128,7 @@ const ResetPassword = ({ invitation = false }) => {
     const passwordError = validatePassword(password);
     if (passwordError) { setMessage(passwordError); return; }
     if (password !== confirmPassword) { setMessage('Passwords do not match'); return; }
+    if (!invitation && !validSession) { setMessage(INVALID_RESET_LINK); return; }
 
     setIsLoading(true);
     setMessage('');
@@ -92,6 +139,13 @@ const ResetPassword = ({ invitation = false }) => {
         });
         await supabase.auth.signOut();
       } else {
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!await verifyRecoverySession(session)) {
+          setValidSession(false);
+          setMessage(INVALID_RESET_LINK);
+          return;
+        }
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
         // P2: every other device signs in again with the new password.

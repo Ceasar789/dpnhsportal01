@@ -586,6 +586,7 @@ const LessonPlansTab = ({ onGeneratedDraft, onCompletedWeeklyJobDraft, generated
   const [hasEmbeddedLetterhead, setHasEmbeddedLetterhead] = useState(false);
   const [hasSchoolName, setHasSchoolName] = useState(false);
   const [currentPlanMeta, setCurrentPlanMeta] = useState(null); // { title, file_name, file_url, file_path }
+  const topicAssignmentRef = useRef(null);
   const [downloadName, setDownloadName] = useState('');
   const filenameDraftsRef = useRef(new Map());
   const filenameValueRef = useRef('');
@@ -863,6 +864,8 @@ const LessonPlansTab = ({ onGeneratedDraft, onCompletedWeeklyJobDraft, generated
   // Feature D: a plan generated from a topic opens in the same AI editor as a
   // PDF draft, through the same sanitiser, unsaved until the teacher saves it.
   const openTopicDraft = ({ html, truncated, topic, quota }) => {
+    const assignment = topicAssignmentRef.current;
+    topicAssignmentRef.current = null;
     const safeHtml = sanitizeLessonPlanHtml(html);
     const template = document.createElement('template');
     template.innerHTML = safeHtml;
@@ -870,7 +873,8 @@ const LessonPlansTab = ({ onGeneratedDraft, onCompletedWeeklyJobDraft, generated
     filenameEditedRef.current = false;
     filenameOwnerRef.current = userData?.uid ?? null;
     setDownloadName(filenameValueRef.current);
-    setCurrentPlanMeta({ title: topic, ai_generated: true, file_name: null, file_url: null, file_path: null });
+    setCurrentPlanMeta({ title: topic, ai_generated: true, file_name: null, file_url: null, file_path: null,
+      assignment });
     setHasEmbeddedLetterhead(Boolean(template.content.querySelector('.ilaw-letterhead')));
     setHasSchoolName(SCHOOL_NAME.test(template.content.textContent));
     setIlawOutput(safeHtml);
@@ -1008,7 +1012,10 @@ const LessonPlansTab = ({ onGeneratedDraft, onCompletedWeeklyJobDraft, generated
       setSaveError('');
       try {
         const result = await saveAiLessonPlan(API_BASE, { requestId: saveCommand.requestId,
-          title, html });
+          title, html, ...(currentPlanMeta.assignment ? {
+            subjectId: currentPlanMeta.assignment.subjectId,
+            gradeLevel: currentPlanMeta.assignment.gradeLevel,
+          } : {}) });
         if (result.ok !== true || result.durable !== true || !result.record?.id) {
           throw new Error('The save could not be confirmed. Your draft remains open.');
         }
@@ -1721,7 +1728,9 @@ const LessonPlansTab = ({ onGeneratedDraft, onCompletedWeeklyJobDraft, generated
               )}
             </Card>
 
-            {aiTopicLessonPlanEnabled() && <TopicLessonPlanCard teacherId={userData?.uid} apiBase={API_BASE} onGenerated={openTopicDraft} />}
+            {aiTopicLessonPlanEnabled() && <TopicLessonPlanCard teacherId={userData?.uid} apiBase={API_BASE}
+              onGeneratedAssignment={assignment => { topicAssignmentRef.current = assignment; }}
+              onGenerated={openTopicDraft} />}
 
             <Card className="p-4 sm:p-5" style={{ backgroundColor: 'var(--card-bg)', borderColor: 'var(--border)' }}>
               <div className="flex items-start gap-3">

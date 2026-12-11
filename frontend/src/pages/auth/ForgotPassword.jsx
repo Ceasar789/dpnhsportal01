@@ -13,6 +13,7 @@ import { CAPTCHA_MESSAGES, turnstileSiteKey } from '../../lib/turnstile';
 import { friendlyError } from '../../lib/friendlyError';
 
 const SEND_FAILED = 'Failed to send reset email. Please check the address and try again.';
+const ACCOUNT_NOT_FOUND = 'No account found with that email address.';
 
 const ForgotPassword = () => {
   const { sendPasswordReset } = useAuth();
@@ -35,8 +36,9 @@ const ForgotPassword = () => {
       setMessage('Password reset email sent! Check your inbox.');
       setIsSuccess(true);
     } catch (error) {
-      // Fixed sentences only; the answer never depends on whether the address has an account.
-      setMessage(error?.code === 'captcha_failed' ? friendlyError(error) : SEND_FAILED);
+      // Only fixed messages are shown; raw server responses never reach the page.
+      setMessage(error?.code === 'account_not_found' ? ACCOUNT_NOT_FOUND
+        : error?.code === 'captcha_failed' ? friendlyError(error) : SEND_FAILED);
       setIsSuccess(false);
     } finally {
       setIsLoading(false);

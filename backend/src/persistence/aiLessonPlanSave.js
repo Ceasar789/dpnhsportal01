@@ -91,7 +91,7 @@ export function describeJsdomImportFailure(error, {
 
 const fail = code => ({ ok: false, code, durable: false });
 const dbCodes = new Set(['not_authenticated', 'inactive_teacher', 'idempotency_conflict',
-  'invalid_document', 'payload_too_large', 'assignment_denied']);
+  'invalid_document', 'payload_too_large', 'assignment_denied', 'settings_unavailable', 'not_found']);
 const uuid = value => typeof value === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 

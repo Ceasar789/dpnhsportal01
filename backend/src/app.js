@@ -86,6 +86,7 @@ async function loadWeeklyDraftRouters(env) {
 
 export function createApp({ env = process.env, loadDraftRouters = loadWeeklyDraftRouters } = {}) {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(cors({ origin: corsOrigin(), credentials: false }));
 
